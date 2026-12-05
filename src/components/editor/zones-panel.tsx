@@ -154,7 +154,7 @@ function WildIndex({ close }: { close: () => void }) {
                     <button
                       key={i}
                       onClick={() => jump(place)}
-                      className="rounded-md border border-border px-2 py-0.5 text-left text-[11px] text-muted-foreground hover:border-ring hover:text-foreground"
+                      className="rounded-md border border-border px-2 py-0.5 text-left text-xs text-muted-foreground hover:border-ring hover:text-foreground"
                     >
                       {place.map === editor.world ? "Outside" : place.map.name} · {methods[methodOf(place.wild)]} · Lv {place.wild.min}–{place.wild.max}
                       {place.wild.time ? ` · ${times[place.wild.time]}` : ""}
@@ -205,7 +205,7 @@ export function ZonesPanel() {
               <div key={key} className="grid min-w-0 gap-1.5">
                 <p className="flex items-baseline justify-between text-[11px] font-semibold uppercase tracking-wider text-subtle-fg" title={hint}>
                   {label}
-                  <span className="font-normal normal-case tracking-normal">{list.length || ""}</span>
+                  <span className="font-normal normal-case tracking-normal tabular-nums">{list.length || ""}</span>
                 </p>
                 {list.map((creature) => (
                   <Creature key={zone.creatures.indexOf(creature)} zone={zone} creature={creature} />

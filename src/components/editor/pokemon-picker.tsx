@@ -1,7 +1,7 @@
 "use client";
 
 import { openDialog } from "@/components/editor/dialogs";
-import { CanvasView, useDraft } from "@/components/editor/widgets";
+import { CanvasView, useCommit, useDraft } from "@/components/editor/widgets";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,7 +32,7 @@ export function TypeBadge({ type }: { type: string }) {
   const color = colors[type] ?? "#888";
   return (
     <span
-      className="rounded-[3px] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+      className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
       style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color: `color-mix(in srgb, ${color} 70%, white)` }}
     >
       {type}
@@ -156,7 +156,7 @@ function PokemonPicker({ current, close }: { current: number; close: (id?: numbe
                 )}
               >
                 <CanvasView className="h-[84px]" make={() => portrait(id, 1.5)} deps={[id]} />
-                <span className="font-mono text-[10px] text-subtle-fg">#{`${id}`.padStart(4, "0")}</span>
+                <span className="font-mono text-[11px] text-subtle-fg">#{`${id}`.padStart(4, "0")}</span>
                 <b className="max-w-full truncate text-xs font-semibold">{name}</b>
                 <span className="flex flex-wrap justify-center gap-1">
                   {types.map((type) => (
@@ -183,8 +183,9 @@ function PokemonPicker({ current, close }: { current: number; close: (id?: numbe
 /** Pokémon field: its picture opens the picker, or type a name or number */
 export function SpeciesInput({ value, onChange, className }: { value: number; onChange: (id: number) => void; className?: string }) {
   const known = species(value);
-  const [text, setText] = useDraft(known ? `${known.name} #${value}` : "");
-  const commit = () => {
+  const shown = known ? `${known.name} #${value}` : "";
+  const [text, setText] = useDraft(shown);
+  const commit = useCommit(text !== shown, () => {
     const input = text.trim().toLowerCase();
     const match = input.match(/#?(\d+)$/);
     const id = match ? Number(match[1]) : assets.pokedex.find(({ name, key }) => name.toLowerCase() === input || key === input)?.id;
@@ -195,9 +196,9 @@ export function SpeciesInput({ value, onChange, className }: { value: number; on
       }
     } else if (input) {
       toast.error("Unknown Pokémon");
-      setText(known ? `${known.name} #${value}` : "");
+      setText(shown);
     }
-  };
+  });
   return (
     <div className={cn("flex min-w-0 flex-1 items-center gap-1", className)}>
       <button

@@ -97,7 +97,9 @@ export function DialogueBox() {
   }
   const text = pages[page] ?? "";
   useEffect(() => {
-    const timer = setInterval(() => setShown((count) => (count >= text.length ? (clearInterval(timer), count) : count + 1)), 18);
+    //Reduced motion: the whole page at once, no typing
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setInterval(() => setShown((count) => (count >= text.length ? (clearInterval(timer), count) : instant ? text.length : count + 1)), 18);
     return () => clearInterval(timer);
   }, [text, line, page]);
   const asking = Boolean(line?.choices) && page === pages.length - 1 && shown >= text.length;
@@ -117,6 +119,10 @@ export function DialogueBox() {
     line.done(picked);
   };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
+    //Typing in a field (a previewed line in Build) is never a dialogue key
+    if ((event.target as HTMLElement)?.closest?.("input, textarea, select, [contenteditable]")) {
+      return;
+    }
     const key = event.key?.toLowerCase();
     //Questions: up and down move between the answers, X or Escape answers the last one (NO)
     if (asking && line?.choices && ["arrowup", "arrowdown", "w", "s", "x", "escape"].includes(key)) {
@@ -141,41 +147,50 @@ export function DialogueBox() {
     document.addEventListener("keydown", keys, true);
     return () => document.removeEventListener("keydown", keys, true);
   }, [line]);
+  //Screen readers get each page whole, once, instead of every typed letter (the region stays mounted so the first line is read too)
+  const announce = (
+    <p className="sr-only" aria-live="polite">
+      {line ? `${line.speaker ? `${line.speaker}: ` : ""}${text}` : ""}
+    </p>
+  );
   if (!line) {
-    return null;
+    return announce;
   }
   const typing = shown < text.length;
   return (
-    <div className="game-dialogue" role="dialog" aria-live="polite" aria-label={line.speaker || "Message"} onClick={() => !asking && advance()}>
-      {asking ? (
-        <div className="choices" role="listbox" aria-label="Answer">
-          {line.choices!.map((label, i) => (
-            <button
-              key={label}
-              role="option"
-              aria-selected={i === choice}
-              className={cn(i === choice && "picked")}
-              onMouseEnter={() => setChoice(i)}
-              onClick={(event) => (event.stopPropagation(), advance(i))}
-            >
-              {label}
-            </button>
-          ))}
+    <>
+      {announce}
+      <div className="game-dialogue" role="dialog" aria-label={line.speaker || "Message"} onClick={() => !asking && advance()}>
+        {asking ? (
+          <div className="choices" role="listbox" aria-label="Answer">
+            {line.choices!.map((label, i) => (
+              <button
+                key={label}
+                role="option"
+                aria-selected={i === choice}
+                className={cn(i === choice && "picked")}
+                onMouseEnter={() => setChoice(i)}
+                onClick={(event) => (event.stopPropagation(), advance(i))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {line.portrait ? <img key={line.portrait.src} className={cn("portrait", line.portrait.kind)} src={line.portrait.src} alt="" draggable={false} /> : null}
+        <div className="box">
+          {line.speaker ? <div className="speaker">{line.speaker}</div> : null}
+          {/* The full page is laid out invisibly so the box doesn't grow while typing */}
+          <div className="text" aria-hidden="true">
+            <span>{text.slice(0, shown)}</span>
+            <span className="rest" aria-hidden="true">
+              {text.slice(shown)}
+            </span>
+          </div>
+          {typing || asking ? null : <div className={cn("next", page < pages.length - 1 ? "more" : "end")} aria-hidden="true" />}
         </div>
-      ) : null}
-      {line.portrait ? <img key={line.portrait.src} className={cn("portrait", line.portrait.kind)} src={line.portrait.src} alt="" draggable={false} /> : null}
-      <div className="box">
-        {line.speaker ? <div className="speaker">{line.speaker}</div> : null}
-        {/* The full page is laid out invisibly so the box doesn't grow while typing */}
-        <div className="text">
-          <span>{text.slice(0, shown)}</span>
-          <span className="rest" aria-hidden="true">
-            {text.slice(shown)}
-          </span>
-        </div>
-        {typing || asking ? null : <div className={cn("next", page < pages.length - 1 ? "more" : "end")} aria-hidden="true" />}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -551,8 +566,22 @@ export function Gamepad() {
     event.preventDefault();
     session.play?.press(dir, down);
   };
+  //Touches aren't captured by the button they start on, so a thumb can slide from one direction to the next
   const pad = (dir: "up" | "down" | "left" | "right" | "action", label: string) => (
-    <button className={`pad-${dir}`} onPointerDown={press(dir, true)} onPointerUp={press(dir, false)} onPointerLeave={press(dir, false)}>
+    <button
+      className={`pad-${dir}`}
+      onPointerDown={(event) => {
+        const target = event.currentTarget;
+        if (target.hasPointerCapture(event.pointerId)) {
+          target.releasePointerCapture(event.pointerId);
+        }
+        press(dir, true)(event);
+      }}
+      onPointerEnter={(event) => dir !== "action" && event.buttons & 1 && press(dir, true)(event)}
+      onPointerUp={press(dir, false)}
+      onPointerLeave={press(dir, false)}
+      onPointerCancel={press(dir, false)}
+    >
       {label}
     </button>
   );
@@ -645,7 +674,7 @@ export function MapBanner() {
     >
       {step ? <Users size={15} className="text-select" /> : <Eyedropper size={15} className="text-select" />}
       <span>{step ? `Click on the map where they should stand to block “${step.name}”` : "Click tiles to add stops to the path"}</span>
-      <kbd className="rounded border border-border px-1.5 font-mono text-[10px] text-muted-foreground">Esc</kbd>
+      <kbd className="rounded border border-border px-1.5 font-mono text-[11px] text-muted-foreground">Esc</kbd>
       <Button size="sm" className="h-7 rounded-full" onClick={() => (step ? editor.stopBlocking() : editor.stopPath())}>
         {step ? "Cancel" : "Done"}
       </Button>
@@ -658,10 +687,16 @@ export function SaveNudge({ onLogin }: { onLogin: () => void }) {
   const session = useSession();
   const due = cloud.available && !cloud.user && session.edits >= 40;
   useEffect(() => {
-    if (!due || sessionStorage.getItem("dreammist.reminded")) {
+    if (!due) {
       return;
     }
-    sessionStorage.setItem("dreammist.reminded", "1");
+    //Blocked storage just means the reminder may come back next visit
+    try {
+      if (sessionStorage.getItem("dreammist.reminded")) {
+        return;
+      }
+      sessionStorage.setItem("dreammist.reminded", "1");
+    } catch {}
     toast.warning("Your town only lives in this browser", {
       id: "save-nudge",
       description: "Clearing your browser data or switching devices would lose it. Log in to keep it safe.",

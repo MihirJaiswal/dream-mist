@@ -5,6 +5,7 @@ import { bring, confirm, guestName, signIn } from "@/components/editor/account-d
 import { importSprite, importTileset } from "@/components/editor/city-dialogs";
 import { DialogHost } from "@/components/editor/dialogs";
 import { useSession } from "@/components/editor/hooks";
+import { keyLabel } from "@/components/editor/keys";
 import { ask, banner, BattleScreen, choose, DialogueBox, Fade, Gamepad, hush, MapBanner, QuestBanner, SaveNudge, say } from "@/components/editor/overlays";
 import { ToolRail } from "@/components/editor/rail";
 import { Sidebar } from "@/components/editor/sidebar";
@@ -19,7 +20,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { message, session } from "@/game/session";
 import { installUi } from "@/game/ui-bridge";
-import { menu, StartMenu } from "@/components/editor/start-menu";
+import { close as closeMenu, menu, StartMenu } from "@/components/editor/start-menu";
 import { bag, party } from "@/components/editor/gba-screens";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -54,7 +55,8 @@ export function EditorApp() {
       menu,
       party,
       bag,
-      hush,
+      //Stopping play closes the start menu too, so its keys don't stay captured in Build
+      hush: () => (hush(), closeMenu()),
       shop,
       banner,
       confirm,
@@ -76,7 +78,7 @@ export function EditorApp() {
     () =>
       setPanels((shown) => {
         if (shown) {
-          toast("Panels hidden", { id: "panels", description: "Press ⌘\\ to bring them back" });
+          toast("Panels hidden", { id: "panels", description: `Press ${keyLabel("⌘\\")} to bring them back` });
         } else {
           toast.dismiss("panels");
         }
@@ -89,9 +91,11 @@ export function EditorApp() {
   const edit = session.ready && session.mode === "edit";
   //Someone else's game (/play/{id}) shows just the game: no map tools or status bar
   const tools = session.ready && !session.visiting;
+  //First tooltip waits a moment; after that, neighbors (the tool rail, the map controls) open at once
   return (
-    <TooltipProvider delayDuration={350}>
+    <TooltipProvider delayDuration={450} skipDelayDuration={500}>
       <div
+        data-editor=""
         className="flex h-dvh flex-col overflow-hidden bg-background text-foreground"
         data-topbar={session.ready ? "" : undefined}
         data-statusbar={tools ? "" : undefined}

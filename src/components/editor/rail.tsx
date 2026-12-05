@@ -2,12 +2,11 @@
 
 import { useEditor } from "@/components/editor/hooks";
 import { toolIcons } from "@/components/editor/icons";
+import { mod } from "@/components/editor/keys";
 import { Tip } from "@/components/editor/widgets";
 import { placing, tools } from "@/game/editor/constants";
 import { cn } from "@/lib/utils";
 import { ArrowClockwise, ArrowCounterClockwise } from "@phosphor-icons/react";
-
-const mod = typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 /** Vertical tool rail: painting tools, then undo and redo */
 export function ToolRail() {

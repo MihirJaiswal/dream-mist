@@ -56,8 +56,8 @@ const tints = {
   sandstorm: [0xc8a060, 0.22],
 } as Record<string, [number, number]>;
 
-/** One falling raindrop, snowflake, grain of sand or patch of fog */
-type Particle = { x: number; y: number; speed: number; size: number; phase: number };
+/** One falling raindrop, snowflake, grain of sand or patch of fog (its shape is drawn once, then only moved) */
+type Particle = { x: number; y: number; speed: number; size: number; phase: number; shape: PIXI.Graphics };
 
 /**
  * Weather and time of day, drawn over the map in screen space (play mode).
@@ -67,7 +67,9 @@ export class Atmosphere {
   readonly #app: PIXI.Application;
   readonly #layer = new PIXI.Container();
   readonly #tint = new PIXI.Graphics();
-  readonly #particles = new PIXI.Graphics();
+  readonly #particles = new PIXI.Container();
+  /** What the tint was last drawn for (it is only redrawn when this changes) */
+  #tinted = "";
   #weather = "clear" as Weather;
   #time = "day" as Daytime;
   #drops = [] as Particle[];
@@ -89,13 +91,45 @@ export class Atmosphere {
     this.#time = hour(time);
     const count = { clear: 0, rain: 140, snow: 90, fog: 7, sandstorm: 120 }[weather] ?? 0;
     const { width, height } = this.#app.screen;
-    this.#drops = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      speed: 0.6 + Math.random() * 0.8,
-      size: Math.random(),
-      phase: Math.random() * Math.PI * 2,
-    }));
+    this.#particles.removeChildren().forEach((child) => child.destroy());
+    this.#drops = Array.from({ length: count }, () => {
+      const size = Math.random();
+      const shape = this.#particles.addChild(new PIXI.Graphics());
+      switch (weather) {
+        case "rain":
+          shape
+            .lineStyle({ width: 1.5, color: 0xb8d0ff, alpha: 0.55 })
+            .moveTo(0, 0)
+            .lineTo(-4, -14 - size * 8);
+          break;
+        case "snow":
+          shape
+            .beginFill(0xffffff, 0.85)
+            .drawCircle(0, 0, 1.2 + size * 2)
+            .endFill();
+          break;
+        case "fog":
+          shape
+            .beginFill(0xffffff, 0.09)
+            .drawEllipse(0, 0, 180 + size * 160, 60 + size * 50)
+            .endFill();
+          break;
+        case "sandstorm":
+          shape
+            .lineStyle({ width: 1.5, color: 0xe8c890, alpha: 0.5 })
+            .moveTo(0, 0)
+            .lineTo(-10 - size * 14, 0);
+          break;
+      }
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        speed: 0.6 + Math.random() * 0.8,
+        size,
+        phase: Math.random() * Math.PI * 2,
+        shape,
+      };
+    });
     this.#update(0);
   }
 
@@ -110,17 +144,19 @@ export class Atmosphere {
     const { width, height } = this.#app.screen;
     this.#clock += dt;
 
-    //Tints: time of day, then the weather's own color on top
-    this.#tint.clear();
-    for (const key of [this.#time, this.#weather]) {
-      const tint = tints[key];
-      if (tint) {
-        this.#tint.beginFill(tint[0], tint[1]).drawRect(0, 0, width, height).endFill();
+    //Tints: time of day, then the weather's own color on top (redrawn only when they or the screen change)
+    const tinted = `${this.#time}:${this.#weather}:${width}x${height}`;
+    if (tinted !== this.#tinted) {
+      this.#tinted = tinted;
+      this.#tint.clear();
+      for (const key of [this.#time, this.#weather]) {
+        const tint = tints[key];
+        if (tint) {
+          this.#tint.beginFill(tint[0], tint[1]).drawRect(0, 0, width, height).endFill();
+        }
       }
     }
 
-    const g = this.#particles;
-    g.clear();
     const wrap = (drop: Particle) => {
       if (drop.y > height + 20) {
         drop.y = -20;
@@ -136,12 +172,10 @@ export class Atmosphere {
     };
     switch (this.#weather) {
       case "rain": {
-        g.lineStyle({ width: 1.5, color: 0xb8d0ff, alpha: 0.55 });
         for (const drop of this.#drops) {
           drop.x += 2.5 * dt;
           drop.y += (14 + drop.speed * 8) * dt;
           wrap(drop);
-          g.moveTo(drop.x, drop.y).lineTo(drop.x - 4, drop.y - 14 - drop.size * 8);
         }
         break;
       }
@@ -150,9 +184,6 @@ export class Atmosphere {
           drop.y += (0.8 + drop.speed) * dt;
           drop.x += Math.sin(this.#clock / 40 + drop.phase) * 0.6 * dt;
           wrap(drop);
-          g.beginFill(0xffffff, 0.85)
-            .drawCircle(drop.x, drop.y, 1.2 + drop.size * 2)
-            .endFill();
         }
         break;
       }
@@ -160,22 +191,20 @@ export class Atmosphere {
         for (const drop of this.#drops) {
           drop.x += (0.15 + drop.speed * 0.2) * dt;
           wrap(drop);
-          g.beginFill(0xffffff, 0.09)
-            .drawEllipse(drop.x, drop.y, 180 + drop.size * 160, 60 + drop.size * 50)
-            .endFill();
         }
         break;
       }
       case "sandstorm": {
-        g.lineStyle({ width: 1.5, color: 0xe8c890, alpha: 0.5 });
         for (const drop of this.#drops) {
           drop.x += (12 + drop.speed * 8) * dt;
           drop.y += Math.sin(this.#clock / 20 + drop.phase) * dt;
           wrap(drop);
-          g.moveTo(drop.x, drop.y).lineTo(drop.x - 10 - drop.size * 14, drop.y);
         }
         break;
       }
+    }
+    for (const drop of this.#drops) {
+      drop.shape.position.set(drop.x, drop.y);
     }
   }
 }

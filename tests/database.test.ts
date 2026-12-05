@@ -6,7 +6,7 @@ const sql = readdirSync("supabase/migrations")
   .join("\n");
 
 describe("database migration", () => {
-  const tables = [...sql.matchAll(/create table public\.(\w+)/g)].map(([, name]) => name);
+  const tables = [...sql.matchAll(/create table (?:if not exists )?public\.(\w+)/g)].map(([, name]) => name);
 
   test("creates the tables the app uses", () => {
     expect(tables).toEqual(expect.arrayContaining(["profiles", "cities", "likes", "trainers"]));

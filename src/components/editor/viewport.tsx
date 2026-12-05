@@ -43,12 +43,12 @@ export function MapControls({ minimap, onMinimap, onPanel }: { minimap: boolean;
       <div className="flex items-center rounded-lg border border-border bg-card/95 p-0.5 shadow-lg backdrop-blur">
         <Tip label="Zoom out" shortcut="−" description="Pinch or Ctrl+scroll also zooms">
           <button aria-label="Zoom out" className={button} onClick={() => session.map.zoom(0.8)}>
-            <Minus size={15} />
+            <Minus size={16} />
           </button>
         </Tip>
         <Tip label="Reset zoom" description="Back to 300%">
           <button
-            className="w-14 rounded-md py-1 font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="w-14 rounded-md py-1 font-mono text-xs tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={() => session.map.scale(3)}
           >
             {zoom}%
@@ -56,14 +56,14 @@ export function MapControls({ minimap, onMinimap, onPanel }: { minimap: boolean;
         </Tip>
         <Tip label="Zoom in" shortcut="+" description="Pinch or Ctrl+scroll also zooms">
           <button aria-label="Zoom in" className={button} onClick={() => session.map.zoom(1.25)}>
-            <Plus size={15} />
+            <Plus size={16} />
           </button>
         </Tip>
       </div>
       <div className="flex items-center rounded-lg border border-border bg-card/95 p-0.5 shadow-lg backdrop-blur">
         <Tip label="Center" shortcut="0" description="Fit the whole map on screen, or snap back to your trainer in Play">
           <button aria-label="Center" className={button} onClick={() => (edit ? session.map.fit() : session.map.scale(3))}>
-            <Crosshair size={15} />
+            <Crosshair size={16} />
           </button>
         </Tip>
         {edit ? (
@@ -74,19 +74,19 @@ export function MapControls({ minimap, onMinimap, onPanel }: { minimap: boolean;
               className={cn(button, editor?.grid && "text-foreground")}
               onClick={() => editor?.toggleGrid()}
             >
-              <GridFour size={15} />
+              <GridFour size={16} />
             </button>
           </Tip>
         ) : null}
         <Tip label="Minimap" description="Overview of the whole map, click it to jump around">
           <button aria-label="Minimap" aria-pressed={minimap} className={cn(button, minimap && "text-foreground")} onClick={onMinimap}>
-            <MapTrifold size={15} />
+            <MapTrifold size={16} />
           </button>
         </Tip>
         {edit ? (
           <Tip label="Side panel" description="Show or hide the layers and tiles panel">
             <button aria-label="Side panel" className={button} onClick={onPanel}>
-              <SidebarIcon size={15} />
+              <SidebarIcon size={16} />
             </button>
           </Tip>
         ) : null}
@@ -138,26 +138,26 @@ export function MapMenu() {
       style={{ left: Math.min(menu.left, window.innerWidth - 216), top: Math.min(menu.top, window.innerHeight - (stack ? 220 : 140)) }}
       className="fixed z-50 w-52 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
-      <p className="px-2 pb-1 pt-0.5 font-mono text-[11px] text-subtle-fg">
+      <p className="px-2 pb-1 pt-0.5 font-mono text-[11px] tabular-nums text-subtle-fg">
         Tile {tile.x}, {tile.y}
       </p>
       <button role="menuitem" className={item} onClick={() => void engine.playFrom(tile)}>
-        <Play size={15} weight="fill" />
+        <Play size={16} weight="fill" />
         Play from here<kbd className="ml-auto font-mono text-[11px] text-subtle-fg">P</kbd>
       </button>
       <button role="menuitem" className={item} onClick={() => (engine.editor.mutate(() => (engine.area.spawn = { ...tile })), engine.closeMenu())}>
-        <MapPin size={15} />
+        <MapPin size={16} />
         Visitors arrive here
       </button>
       {stack ? (
         <>
           <div role="separator" className="-mx-1 my-1 h-px bg-border" />
           <button role="menuitem" title="The piece behind comes in front, wherever the two overlap" className={item} onClick={reorder}>
-            <ArrowLineUp size={15} />
+            <ArrowLineUp size={16} />
             Bring to front{piece(stack.back)}
           </button>
           <button role="menuitem" title="The piece in front goes behind, wherever the two overlap" className={item} onClick={reorder}>
-            <ArrowLineDown size={15} />
+            <ArrowLineDown size={16} />
             Send to back{piece(stack.front)}
           </button>
         </>
@@ -230,10 +230,13 @@ export function StatusBar() {
   const [tile, setTile] = useState<null | { x: number; y: number }>(null);
   useEffect(() => session.editor?.oncoords(setTile), [session.editor]);
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-border bg-card px-3 text-[11px] text-subtle-fg">
+    <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-border bg-card px-3 text-xs text-subtle-fg">
       <span className="text-muted-foreground">{session.area && session.area !== session.city ? session.area.name : "Outside"}</span>
-      <span className="w-14 font-mono">{tile ? `${tile.x}, ${tile.y}` : ""}</span>
-      <span className="truncate">{session.saved}</span>
+      <span className="w-16 shrink-0 font-mono tabular-nums">{tile ? `${tile.x}, ${tile.y}` : ""}</span>
+      {/* Fixed width: "Saving…" and "Saved online" swap every few seconds and must not push the problems count around */}
+      <span className="w-40 shrink-0 truncate" title={session.saved}>
+        {session.saved}
+      </span>
       {session.ready && !session.visiting ? <ProblemsButton /> : null}
       <span className="ml-auto hidden truncate lg:inline">
         {session.mode === "play"
@@ -248,7 +251,13 @@ export function StatusBar() {
 export function ProblemsButton() {
   const session = useSession();
   const [open, setOpen] = useState(false);
-  const found = problems(session.city, (id) => Boolean(species(id)));
+  //Checked shortly after the town settles rather than on every render (saving status updates re-render it too)
+  const { city, version } = session;
+  const [found, setFound] = useState(() => problems(city, (id) => Boolean(species(id))));
+  useEffect(() => {
+    const timer = setTimeout(() => setFound(problems(city, (id) => Boolean(species(id)))), 300);
+    return () => clearTimeout(timer);
+  }, [city, version]);
   const errors = found.filter(({ kind }) => kind === "error").length;
   const mapName = (id: string) => (id ? (session.city.interiors.find((map) => map.id === id)?.name ?? "") : "Outside");
   return (
@@ -261,7 +270,7 @@ export function ProblemsButton() {
           )}
         >
           {found.length ? <Warning size={12} weight="fill" /> : <CheckCircle size={12} />}
-          {found.length ? `${found.length} problem${found.length > 1 ? "s" : ""}` : "No problems"}
+          <span className="tabular-nums">{found.length ? `${found.length} problem${found.length > 1 ? "s" : ""}` : "No problems"}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="w-96 p-1">
@@ -276,13 +285,13 @@ export function ProblemsButton() {
                 className="flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
               >
                 {problem.kind === "error" ? (
-                  <XCircle size={15} weight="fill" className="mt-0.5 shrink-0 text-destructive" />
+                  <XCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-destructive" />
                 ) : (
-                  <Warning size={15} weight="fill" className="mt-0.5 shrink-0 text-select" />
+                  <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-select" />
                 )}
                 <span className="min-w-0 flex-1">
                   {problem.text}
-                  <small className="block text-[11px] text-subtle-fg">{mapName(problem.map)}</small>
+                  <small className="block text-xs text-subtle-fg">{mapName(problem.map)}</small>
                 </span>
               </button>
             </li>

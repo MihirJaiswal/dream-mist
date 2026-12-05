@@ -260,6 +260,9 @@ export class Play {
   #heading = { x: 0, y: 0 };
   /** Darkness of a dark map, with a little light around the player (gone once Flash is used) */
   #dark = null as null | PIXI.Sprite;
+  /** The battle being fought here, and whether play mode was stopped (a battle still going ends with it) */
+  #fighting = null as null | Battle;
+  #stopped = false;
 
   constructor(
     map: CityMap,
@@ -459,6 +462,10 @@ export class Play {
 
   /** Stop play mode (the music keeps going when moving to another map) */
   stop(keepMusic = false) {
+    this.#stopped = true;
+    //A battle still going ends: nothing of this map runs once it settles
+    this.#fighting?.end();
+    this.#fighting = null;
     ui.hush();
     //Steps walked here count for the VS Seeker and the Day Care
     if (trainer.profile) {
@@ -476,7 +483,7 @@ export class Play {
     this.#trees.forEach(({ graphic }) => graphic.destroy());
     this.#dens.forEach(({ graphic }) => graphic.destroy());
     this.#mount?.destroy();
-    this.#dark?.destroy();
+    this.#dark?.destroy({ children: true, texture: true, baseTexture: true });
     this.#dark = null;
     this.#follower?.destroy();
     this.#follower = null;
@@ -604,7 +611,7 @@ export class Play {
           if (t < 1) {
             requestAnimationFrame(fade);
           } else if (this.#dark === dark) {
-            dark.destroy();
+            dark.destroy({ children: true, texture: true, baseTexture: true });
             this.#dark = null;
           }
         };
@@ -1086,7 +1093,10 @@ export class Play {
       }
       trainer.save();
       this.#busy = false;
-      return;
+      //The rest of the step still happens (a door, an event, a trainer) unless play mode was left meanwhile
+      if (this.#stopped) {
+        return;
+      }
     }
     //Ice keeps them sliding the same way, push tiles move them along
     const here = this.#behavior(this.#player.x, this.#player.y);
@@ -1361,7 +1371,8 @@ export class Play {
   /** Play actions in order (false when one ended the script: a lost battle, a warp) */
   async #sequence(actions: Action[]) {
     for (const action of actions) {
-      if (!(await this.#act(action))) {
+      //Play mode left mid-script (during a battle, say): the rest doesn't run
+      if (!(await this.#act(action)) || this.#stopped) {
         return false;
       }
     }
@@ -1480,7 +1491,7 @@ export class Play {
         await new Promise((solve) => setTimeout(solve, action.seconds * 1000));
         return true;
       case "give": {
-        if (action.item in items && action.count > 0) {
+        if (Object.hasOwn(items, action.item) && action.count > 0) {
           trainer.give(action.item, action.count);
           trainer.save();
           sound.jingle("victory");
@@ -1705,7 +1716,7 @@ export class Play {
   async #pick(data: Npc, index: number) {
     const profile = trainer.profile!;
     //Berry trees: pick the berries when ripe, they grow back after a while
-    if (data.grow && data.gift?.count && data.gift.item in items) {
+    if (data.grow && data.gift?.count && Object.hasOwn(items, data.gift.item)) {
       const { item, count } = data.gift;
       if (!this.#ripe(index)) {
         const hours = Math.ceil((profile.picked![this.#key(index)] + data.grow * 3600_000 - Date.now()) / 3600_000);
@@ -1724,7 +1735,7 @@ export class Play {
       await this.#progress(data);
       return;
     }
-    if (!data.gift?.count || !(data.gift.item in items) || this.#received(index)) {
+    if (!data.gift?.count || !Object.hasOwn(items, data.gift.item) || this.#received(index)) {
       return;
     }
     trainer.give(data.gift.item, data.gift.count);
@@ -1875,7 +1886,7 @@ export class Play {
     }
     if (data.role === "shop") {
       await ui.shop(
-        (data.shop?.length ? data.shop : sold).filter((id) => id in items),
+        (data.shop?.length ? data.shop : sold).filter((id) => Object.hasOwn(items, id)),
         voice,
       );
     }
@@ -1883,7 +1894,7 @@ export class Play {
       await this.#daycare(voice);
     }
     //A gift, the first time
-    if (data.gift?.count && data.gift.item in items && !trainer.profile!.received?.includes(this.#key(index))) {
+    if (data.gift?.count && Object.hasOwn(items, data.gift.item) && !trainer.profile!.received?.includes(this.#key(index))) {
       const profile = trainer.profile!;
       trainer.give(data.gift.item, data.gift.count);
       profile.received = [...(profile.received ?? []), this.#key(index)];
@@ -1980,8 +1991,13 @@ export class Play {
   /** Battle, then the Pokémon that grew a level evolve if they're ready (not after blacking out) */
   async #battle(options: ConstructorParameters<typeof Battle>[0]) {
     const battle = new Battle(options);
-    const outcome = await battle.start();
-    if (outcome !== "lose") {
+    this.#fighting = battle;
+    const outcome = await battle.start().finally(() => {
+      if (this.#fighting === battle) {
+        this.#fighting = null;
+      }
+    });
+    if (outcome !== "lose" && !this.#stopped) {
       await evolveGrown(battle.grown, this.#city.time);
     }
     return outcome;
@@ -2028,9 +2044,13 @@ export class Play {
 
   /** Handle battle outcome */
   async #after(outcome: string) {
+    //Play mode was left during the battle: this map is gone
+    if (this.#stopped) {
+      return;
+    }
     //A new lead (the old one fainted, or was moved) takes over following
     if (this.#follower && trainer.lead && trainer.lead.species !== this.#followed) {
-      queueMicrotask(() => this.#follow());
+      queueMicrotask(() => !this.#stopped && this.#follow());
     }
     if (outcome === "lose") {
       //Blacking out costs half the money
@@ -2041,7 +2061,16 @@ export class Play {
       if (lost) {
         await ui.say(`${profile.name} dropped ₽${lost} in panic…`);
       }
+      if (this.#stopped) {
+        return;
+      }
       const { spawn } = this.#city;
+      //Off the water and out of any slide: back on foot at the start
+      this.#force = null;
+      this.#player.sliding = false;
+      if (this.#surfing) {
+        this.#mounted(false);
+      }
       Object.assign(this.#player, { x: spawn.x, y: spawn.y, tx: spawn.x, ty: spawn.y });
       this.#follow();
       this.#player.place();

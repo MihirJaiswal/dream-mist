@@ -67,7 +67,7 @@ export function EventsPanel() {
                 >
                   <FilmSlate size={15} className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{trigger.name || "Event"}</span>
-                  <span className={cn("text-[11px]", trigger.actions.length ? "text-subtle-fg" : "text-destructive")}>
+                  <span className={cn("text-xs", trigger.actions.length ? "text-subtle-fg" : "text-destructive")}>
                     {trigger.actions.length ? `${trigger.actions.length} action${trigger.actions.length > 1 ? "s" : ""}` : "empty"}
                   </span>
                 </button>
@@ -75,7 +75,7 @@ export function EventsPanel() {
             ))}
           </ul>
         ) : (
-          <p className="py-2 text-center text-xs text-subtle-fg">No events on this map yet.</p>
+          <p className="py-2 text-center text-xs text-subtle-fg">No events on this map yet. Drag over the map to draw the first one.</p>
         )}
       </div>
     );
@@ -96,7 +96,7 @@ export function EventsPanel() {
         <FilmSlate size={18} className="shrink-0 text-select" />
         <div className="min-w-0 flex-1">
           <b className="block truncate text-sm">{trigger.name || "Event"}</b>
-          <small className="text-[11px] text-subtle-fg">
+          <small className="text-xs text-subtle-fg">
             {trigger.w}×{trigger.h} at {trigger.x}, {trigger.y}
           </small>
         </div>

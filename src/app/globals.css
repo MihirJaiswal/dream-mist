@@ -11,17 +11,18 @@
   size-adjust: 106%;
 }
 
-/* DreamMist website: same shadcn neutral palette as the editor, white primary, pixel display face used sparingly */
+/* DreamMist website and editor: night-violet neutrals (the brand hue at low chroma, same lightness steps as a neutral ramp),
+   lilac-white primary, pink focus ring, pixel display face used sparingly. Text pairs: fg ≥14:1, muted-fg ≥7:1, subtle-fg ≥4.8:1 on bg/card/muted */
 @theme {
-  --color-bg: #0a0a0a;
-  --color-surface: #171717;
-  --color-muted: #262626;
-  --color-line: #2e2e2e;
-  --color-input: #383838;
-  --color-fg: #fafafa;
-  --color-muted-fg: #a3a3a3;
-  --color-subtle-fg: #737373;
-  --color-ring: #a3a3a3;
+  --color-bg: #100a20;
+  --color-surface: #1a102f;
+  --color-muted: #2a1e48;
+  --color-line: #342656;
+  --color-input: #3f3066;
+  --color-fg: #f6f2ff;
+  --color-muted-fg: #b4a9d3;
+  --color-subtle-fg: #978bbd;
+  --color-ring: #f06aa6;
   --color-select: #f2bf4b;
   --font-sans: var(--font-plex), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
@@ -36,22 +37,22 @@
   --color-water: #6890f0;
   --color-psychic: #f85888;
   --color-fairy: #ee99ac;
-  /* shadcn/ui tokens (editor and dialogs), same dark neutral palette */
-  --color-background: #0a0a0a;
-  --color-foreground: #fafafa;
-  --color-card: #171717;
-  --color-card-foreground: #fafafa;
-  --color-popover: #171717;
-  --color-popover-foreground: #fafafa;
-  --color-primary: #fafafa;
-  --color-primary-foreground: #171717;
-  --color-secondary: #262626;
-  --color-secondary-foreground: #fafafa;
-  --color-muted-foreground: #a3a3a3;
-  --color-accent: #262626;
-  --color-accent-foreground: #fafafa;
+  /* shadcn/ui tokens (editor and dialogs), same night-violet palette */
+  --color-background: #100a20;
+  --color-foreground: #f6f2ff;
+  --color-card: #1a102f;
+  --color-card-foreground: #f6f2ff;
+  --color-popover: #1d1236;
+  --color-popover-foreground: #f6f2ff;
+  --color-primary: #f3eeff;
+  --color-primary-foreground: #1a102f;
+  --color-secondary: #2a1e48;
+  --color-secondary-foreground: #f6f2ff;
+  --color-muted-foreground: #b4a9d3;
+  --color-accent: #2a1e48;
+  --color-accent-foreground: #f6f2ff;
   --color-destructive: #f06a6a;
-  --color-border: #2e2e2e;
+  --color-border: #342656;
   --color-success: #4cc28a;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -127,6 +128,13 @@ body {
   background: var(--color-bg);
   color: var(--color-fg);
 }
+/* No ligatures anywhere (inherited by everything, the editor and game UI too): Pixelify Sans's "fi" reads like an "A" ("fill" looks like "All") */
+html {
+  font-variant-ligatures: no-common-ligatures;
+  font-feature-settings:
+    "liga" 0,
+    "clig" 0;
+}
 
 /* Scrollbars: a thin rounded thumb on a clear track, everywhere (sidebar, dialogs, palette, docs).
    The thumb only shows while scrolling (ScrollbarActivity marks the element with data-scrolling) or when hovered. */
@@ -144,13 +152,13 @@ body {
   background: transparent padding-box;
 }
 [data-scrolling]::-webkit-scrollbar-thumb {
-  background-color: #3a3a3a;
+  background-color: #3d2f63;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #575757;
+  background-color: #5a4a86;
 }
 ::-webkit-scrollbar-thumb:active {
-  background-color: #6e6e6e;
+  background-color: #7262a3;
 }
 ::-webkit-scrollbar-button {
   display: none;
@@ -162,7 +170,7 @@ body {
     scrollbar-color: transparent transparent;
   }
   [data-scrolling] {
-    scrollbar-color: #3a3a3a transparent;
+    scrollbar-color: #3d2f63 transparent;
   }
 }
 
@@ -209,9 +217,60 @@ kbd {
   font-family: var(--font-game);
 }
 
+/* Website night-sky palette (landing, Explore, game pages, header and footer): bg-plum, text-lilac, border-ridge…
+   Its own @theme block, apart from the editor's neutral tokens above */
+@theme {
+  --color-candy: #f06aa6; /* the pink: logo, primary buttons, accents */
+  --color-candy-ink: #2a0a1e; /* text on candy */
+  --color-ink: #0b0616; /* pixel outlines and hard shadows */
+  --color-abyss: #0d0720; /* deepest panels: footer, map frames */
+  --color-night: #140b26; /* page background */
+  --color-plum: #1d1038; /* panels and cards */
+  --color-plum-hi: #2a1a52; /* raised rows and tags on panels */
+  --color-seam: #2d1a52; /* header and footer rules */
+  --color-ridge: #3f2c74; /* panel borders and lit top edges */
+  --color-lilac: #c9b8f5; /* body text */
+  --color-haze: #9b8cc9; /* secondary text: 5.9:1 on plum, 5.1:1 on plum-hi */
+  --color-wisteria: #b9a6ff; /* second button tone */
+  --color-wisteria-ink: #1c1240; /* text on wisteria */
+  --shadow-panel: inset 0 4px 0 var(--color-ridge), 6px 6px 0 var(--color-ink);
+  --shadow-panel-lift: inset 0 4px 0 var(--color-ridge), 8px 10px 0 var(--color-ink);
+}
+
+/* Website browser surfaces drawn in-world: pink selection, pink caret, a dashed pixel focus ring on everything you can tab to.
+   Scoped to the site's header, main and footer (.site), so the editor keeps its own */
+.site ::selection {
+  background: var(--color-candy);
+  color: var(--color-ink);
+}
+.site {
+  caret-color: var(--color-candy);
+}
+.site :where(a, button, input, select, textarea, summary, [role="tab"], [role="radio"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px dashed #fff;
+  outline-offset: 3px;
+}
+/* Pixel faces only come in the weights we load: never fake a bold or slant */
+.site :is(.font-pixel, .font-game, .dialogue) {
+  font-synthesis: none;
+}
+.site :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.site p {
+  text-wrap: pretty;
+}
+
 /* Landing page: pixel-art night sky, sticker labels, chunky buttons */
 .night {
   background: #140b26;
+}
+/* Off-screen sections stop their loops (PauseOffscreen marks them) */
+[data-offscreen],
+[data-offscreen] *,
+[data-offscreen] ::before,
+[data-offscreen] ::after {
+  animation-play-state: paused !important;
 }
 /* Corners cut in steps, like a sprite */
 .stepped,
@@ -284,9 +343,19 @@ kbd {
   translate: 0 2px;
   filter: drop-shadow(0 2px 0 rgb(11 6 22 / 0.9));
 }
-.pixel-button:focus-visible {
+.pixel-button:focus-visible,
+.site .pixel-button:focus-visible {
   outline: 2px dashed #fff;
   outline-offset: 6px;
+}
+/* Small buttons stay a full fingertip tall on touch screens */
+@media (pointer: coarse) {
+  .pixel-button-small > span {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
 }
 .pixel-button-pink > span {
   background: #f06aa6;
@@ -606,6 +675,261 @@ kbd {
   }
 }
 
+/* Section headings: the games' cream location sign, with its wooden frame */
+.route-sign {
+  display: inline-block;
+  padding: 0.45em 0.9em 0.5em;
+  border: 3px solid #5a3a20;
+  background: #f4e2b0;
+  color: #4a3018;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 -3px 0 #d8c088,
+    4px 4px 0 var(--color-ink);
+}
+
+/* Hero clouds drift sideways in steps, at two speeds */
+.drift-slow {
+  animation: drift 26s steps(26) infinite alternate;
+}
+.drift-fast {
+  animation: drift-back 16s steps(16) infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translateX(64px);
+  }
+}
+@keyframes drift-back {
+  to {
+    transform: translateX(-56px);
+  }
+}
+/* Latias crosses high in the hero sky once every 45 seconds (the crossing takes about 13), small, flapping, with a flickering trail */
+.hero-flyer {
+  animation: hero-fly 45s 6s infinite both;
+}
+@keyframes hero-fly {
+  0% {
+    transform: translateX(-140px);
+    animation-timing-function: steps(200);
+  }
+  30%,
+  100% {
+    transform: translateX(calc(100vw + 40px));
+  }
+}
+.hero-flyer-sprite {
+  width: 64px;
+  height: 64px;
+  background: url(/game/followers/380.png) -384px 0 / 512px 128px no-repeat;
+  image-rendering: pixelated;
+  animation:
+    hero-flap 0.3s steps(1) infinite,
+    hero-bob 1.6s steps(4) infinite alternate;
+}
+@keyframes hero-flap {
+  50% {
+    background-position-x: -448px;
+  }
+}
+@keyframes hero-bob {
+  to {
+    transform: translateY(-6px);
+  }
+}
+/* The hero's centerpiece size (--star, Musharna's 77px gif at a whole-number scale): 3× on phones, 4× from sm, 5× on tall screens,
+   a step smaller on short ones so the buttons stay above the fold */
+.hero-scene {
+  --star: 231px;
+}
+@media (max-height: 700px) {
+  .hero-scene {
+    --star: 154px;
+  }
+}
+@media (min-width: 640px) {
+  .hero-scene {
+    --star: 308px;
+  }
+}
+@media (min-width: 640px) and (min-height: 860px) {
+  .hero-scene {
+    --star: 385px;
+  }
+}
+@media (min-width: 640px) and (max-height: 720px) {
+  .hero-scene {
+    --star: 231px;
+  }
+}
+.hero-star {
+  width: var(--star);
+}
+/* The hero's centerpiece: a slow 4px bob in two steps each way, and a stepped halo (hard rings, then a dithered outer ring) */
+.hero-float {
+  animation: hero-float 3.2s steps(2) infinite;
+}
+@keyframes hero-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.hero-halo {
+  background: radial-gradient(
+    circle closest-side,
+    rgb(255 196 232 / 0.3) 0 38%,
+    rgb(240 106 166 / 0.22) 38% 56%,
+    rgb(185 166 255 / 0.14) 56% 74%,
+    transparent 74%
+  );
+}
+.hero-halo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(rgb(240 106 166 / 0.4) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  mask: radial-gradient(circle closest-side, transparent 73%, #000 74% 88%, transparent 89%);
+}
+.hero-trail {
+  animation: hero-trail 0.45s steps(1) infinite;
+}
+@keyframes hero-trail {
+  50% {
+    opacity: 0;
+  }
+}
+/* The steps demo's screen. --s is the pixel scale of everything on it: 1 on phones (the GBA's own pixels), 2 from sm up */
+.demo-frame {
+  --s: 1;
+}
+@media (min-width: 640px) {
+  .demo-frame {
+    --s: 2;
+  }
+}
+.demo-screen {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+.demo-map {
+  width: calc(320px * var(--s));
+  height: calc(320px * var(--s));
+}
+/* The steps demo's menu: a Gen 3 menu window */
+.gba-menu {
+  background: #f8f8f8;
+  border: 4px solid #2a2540;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px #b9c6f2,
+    4px 4px 0 rgb(0 0 0 / 0.45);
+}
+/* Overworld people: 16 by 32 frames from the game's sprite sheet, drawn at --s */
+.demo-person {
+  width: calc(16px * var(--s));
+  height: calc(32px * var(--s));
+  background: url(/game/textures/rse/people.png) no-repeat;
+  background-size: calc(384px * var(--s)) calc(3392px * var(--s));
+  background-position: calc(var(--fx) * var(--s) * -1) calc(var(--fy) * var(--s) * -1);
+  image-rendering: pixelated;
+}
+/* A Pokémon's overworld sheet (eight 32px frames on two rows): standing facing down, stepping in place */
+.demo-overworld {
+  width: calc(32px * var(--s));
+  height: calc(32px * var(--s));
+  background-size: 800% 200%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: demo-idle 0.8s steps(1) infinite;
+}
+@keyframes demo-idle {
+  50% {
+    background-position-x: 14.2857%;
+  }
+}
+/* Painting: the unpainted ground rolls down one row of tiles at a time while the tile cursor sweeps along its edge */
+.demo-cover {
+  background-color: #6aa878;
+  background-image: linear-gradient(90deg, rgb(11 6 22 / 0.16) 1px, transparent 1px), linear-gradient(rgb(11 6 22 / 0.16) 1px, transparent 1px);
+  background-size: calc(16px * var(--s)) calc(16px * var(--s));
+  background-position: center;
+  animation: demo-cover 3.6s steps(8, jump-none) 0.3s both;
+}
+@keyframes demo-cover {
+  to {
+    transform: translateY(100%);
+  }
+}
+.demo-sweep {
+  animation: demo-sweep 0.42s steps(6) infinite alternate;
+}
+@keyframes demo-sweep {
+  from {
+    transform: translateX(-92%);
+  }
+}
+.demo-cursor {
+  width: calc(16px * var(--s));
+  height: calc(16px * var(--s));
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px #0b0616;
+}
+/* People pop onto the map, one after another */
+.demo-pop {
+  animation: demo-pop 0.36s steps(3) both;
+}
+@keyframes demo-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  66% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* Playing: you walk right along the road, your partner a step behind */
+.demo-walk {
+  animation: demo-walk 4s steps(14) 0.2s both;
+}
+@keyframes demo-walk {
+  to {
+    transform: translateX(calc(112px * var(--s)));
+  }
+}
+.demo-stride {
+  animation: demo-stride 0.5s steps(1) infinite;
+}
+@keyframes demo-stride {
+  0% {
+    background-position-x: calc(-320px * var(--s));
+  }
+  50% {
+    background-position-x: calc(-352px * var(--s));
+  }
+}
+.demo-follow {
+  animation: demo-follow 0.5s steps(1) infinite;
+}
+@keyframes demo-follow {
+  0% {
+    background-position-x: 85.7143%;
+  }
+  50% {
+    background-position-x: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .float,
   .twinkle,
@@ -617,8 +941,19 @@ kbd {
   .feel-before,
   .weather-rain,
   .weather-sand,
-  .weather-snow {
+  .weather-snow,
+  .demo-overworld,
+  .drift-slow,
+  .drift-fast,
+  .hero-float,
+  .demo-stride,
+  .demo-follow,
+  .demo-sweep {
     animation: none !important;
+  }
+  .demo-sweep,
+  .hero-flyer {
+    display: none;
   }
   .feel-walker {
     left: 40%;
@@ -636,27 +971,31 @@ kbd {
   }
 }
 
-/* Explore cards: hovering a town flies the camera around its map */
+/* Explore cards: hovering a town flies the camera around its map.
+   Whole-number zoom (1× and 2×) keeps the map's pixels square; zooming in and out snaps in steps like a GBA camera, the pans glide */
 @keyframes flyover {
   0%,
   100% {
-    transform: scale(1.03);
+    transform: scale(1);
+    animation-timing-function: steps(3, end);
   }
   12% {
-    transform: scale(1.9) translate(20%, 20%);
+    transform: scale(2) translate(20%, 20%);
+    animation-timing-function: ease-in-out;
   }
   37% {
-    transform: scale(1.9) translate(-20%, 20%);
+    transform: scale(2) translate(-20%, 20%);
   }
   62% {
-    transform: scale(1.9) translate(-20%, -20%);
+    transform: scale(2) translate(-20%, -20%);
   }
   87% {
-    transform: scale(1.9) translate(20%, -20%);
+    transform: scale(2) translate(20%, -20%);
+    animation-timing-function: steps(3, end);
   }
 }
 .flyover {
-  transition: transform 0.3s ease;
+  transition: transform 0.15s steps(2);
 }
 .group:hover .flyover {
   animation: flyover 18s ease-in-out infinite;
@@ -664,6 +1003,11 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .group:hover .flyover {
     animation: none;
-    transform: scale(1.03);
+    transform: none;
   }
+}
+
+/* Signed-in visitors don't see the static landing page flash before their home replaces it (app/(site)/layout.tsx) */
+html[data-home="signed-in"] [data-landing] {
+  display: none;
 }

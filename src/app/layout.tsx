@@ -27,7 +27,13 @@ export const metadata: Metadata = {
     "pixel art",
   ],
   category: "games",
-  icons: { icon: "/site/dreammist.png", apple: "/site/dreammist.png" },
+  icons: {
+    icon: [
+      { url: "/site/dreammist.png", sizes: "64x64", type: "image/png" },
+      { url: "/site/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: { url: "/site/apple-icon.png", sizes: "180x180" },
+  },
   openGraph: { type: "website", siteName, locale: "en_US", title: siteTitle, description: siteDescription },
   twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription },
 };

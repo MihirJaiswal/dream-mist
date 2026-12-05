@@ -56,6 +56,9 @@ export const colors = {
 /** Struggle (used when no PP is left) */
 const struggle: Move = { name: "Struggle", type: "normal", power: 50, accuracy: 100, pp: 1, class: "physical", priority: 0 };
 
+/** Thrown inside a battle ended from outside (play mode stopped), to unwind it */
+class Ended extends Error {}
+
 /** Wait */
 const wait = (ms: number) => new Promise((solve) => setTimeout(solve, ms));
 
@@ -323,6 +326,10 @@ export class Battle {
   /** Pending menu choice */
   #choose = null as null | ((index: number) => void);
 
+  /** Ended from outside (play mode stopped mid-battle): the pending menu gives up, and the battle stops at its next message */
+  #ended = false;
+  #giveUp = null as null | (() => void);
+
   /** Opponent team */
   readonly #foes: Creature[];
 
@@ -469,6 +476,9 @@ export class Battle {
 
   /** Write a message in the battle log, one letter at a time */
   async #say(text: string, delay = 900) {
+    if (this.#ended) {
+      throw new Ended();
+    }
     this.view.log = "";
     for (const char of text) {
       this.view.log += char;
@@ -500,10 +510,14 @@ export class Battle {
     choices: { label: string; value: T; detail?: string; color?: string; disabled?: boolean; pp?: string; type?: string }[],
     { columns = 2, back, kind }: { columns?: number; back?: T; kind?: "moves" } = {},
   ) {
-    return new Promise<T>((solve) => {
+    return new Promise<T>((solve, fail) => {
+      if (this.#ended) {
+        return fail(new Ended());
+      }
       const finish = (value: T) => {
         document.removeEventListener("keydown", keys, true);
         this.#choose = null;
+        this.#giveUp = null;
         this.view.menu = null;
         this.#emit();
         solve(value);
@@ -541,6 +555,13 @@ export class Battle {
       };
       document.addEventListener("keydown", keys, true);
       this.#choose = done;
+      this.#giveUp = () => {
+        document.removeEventListener("keydown", keys, true);
+        this.#choose = null;
+        this.#giveUp = null;
+        this.view.menu = null;
+        fail(new Ended());
+      };
       this.view.menu = {
         columns,
         cursor: Math.max(
@@ -570,53 +591,82 @@ export class Battle {
     this.#preload();
     Battle.active = this;
     Battle.#announce();
-    sound.music("battle");
-    for (const slot of ["foe", "foe2"] as const) {
-      if (this.#field[slot]) trainer.see(this.#field[slot]!.species);
-    }
-    await wait(900);
-    this.view.phase = "fight";
-    this.#render("foe", true);
-    this.#render("foe2", true);
-    this.view.ally = { ...this.view.ally, info: false };
-    if (this.view.ally2) this.view.ally2 = { ...this.view.ally2, info: false };
-    const pair = (a: Creature | null, b: Creature | null) => (b ? `${named(a!)} and ${named(b)}` : named(a!));
-    if (this.#opponent) {
-      await this.#say(`${this.#opponent.name} wants to battle!`);
-      await this.#say(`${this.#opponent.name} sent out ${pair(this.#field.foe, this.#field.foe2)}!`, 500);
-    } else if (this.raid) {
-      await this.#say(`The raid boss ${named(this.#foe)}${this.#foe.shiny ? " (shiny!)" : ""} appeared!`);
-    } else {
-      await this.#say(`A wild ${named(this.#foe)}${this.#foe.shiny ? " (shiny!)" : ""} appeared!`);
-    }
-    this.#render("ally", true);
-    this.#render("ally2", true);
-    this.#participants.add(this.#ally);
-    if (this.#field.ally2) this.#participants.add(this.#field.ally2);
-    await this.#say(`Go! ${pair(this.#field.ally, this.#field.ally2)}!`, 500);
-    if (this.#weather) {
-      await this.#say({ rain: "Rain continues to fall.", sandstorm: "The sandstorm rages.", snow: "Snow continues to fall." }[this.#weather], 600);
-    }
-    for (const slot of ["foe", "foe2", "ally", "ally2"] as const) {
-      if (this.#field[slot]) await this.#enter(this.#field[slot]!);
-    }
+    try {
+      sound.music("battle");
+      for (const slot of ["foe", "foe2"] as const) {
+        if (this.#field[slot]) trainer.see(this.#field[slot]!.species);
+      }
+      await wait(900);
+      this.view.phase = "fight";
+      this.#render("foe", true);
+      this.#render("foe2", true);
+      this.view.ally = { ...this.view.ally, info: false };
+      if (this.view.ally2) this.view.ally2 = { ...this.view.ally2, info: false };
+      const pair = (a: Creature | null, b: Creature | null) => (b ? `${named(a!)} and ${named(b)}` : named(a!));
+      if (this.#opponent) {
+        await this.#say(`${this.#opponent.name} wants to battle!`);
+        await this.#say(`${this.#opponent.name} sent out ${pair(this.#field.foe, this.#field.foe2)}!`, 500);
+      } else if (this.raid) {
+        await this.#say(`The raid boss ${named(this.#foe)}${this.#foe.shiny ? " (shiny!)" : ""} appeared!`);
+      } else {
+        await this.#say(`A wild ${named(this.#foe)}${this.#foe.shiny ? " (shiny!)" : ""} appeared!`);
+      }
+      this.#render("ally", true);
+      this.#render("ally2", true);
+      this.#participants.add(this.#ally);
+      if (this.#field.ally2) this.#participants.add(this.#field.ally2);
+      await this.#say(`Go! ${pair(this.#field.ally, this.#field.ally2)}!`, 500);
+      if (this.#weather) {
+        await this.#say({ rain: "Rain continues to fall.", sandstorm: "The sandstorm rages.", snow: "Snow continues to fall." }[this.#weather], 600);
+      }
+      for (const slot of ["foe", "foe2", "ally", "ally2"] as const) {
+        if (this.#field[slot]) await this.#enter(this.#field[slot]!);
+      }
 
-    let outcome = null as Outcome | null;
-    while (!outcome) {
-      outcome = await this.#turn();
+      let outcome = null as Outcome | null;
+      while (!outcome) {
+        outcome = await this.#turn();
+      }
+      if (outcome === "win" && this.raid) {
+        outcome = await this.#raidCatch();
+      }
+      trainer.save();
+      await wait(300);
+      this.view.phase = "outro";
+      this.#emit();
+      await wait(500);
+      return outcome;
+    } catch (error) {
+      //Ended from outside: nothing more happens, the player is leaving
+      if (error instanceof Ended) {
+        return "run";
+      }
+      throw error;
+    } finally {
+      //Even when something went wrong, the battle screen goes away
+      this.#close();
     }
-    if (outcome === "win" && this.raid) {
-      outcome = await this.#raidCatch();
+  }
+
+  /** Take the battle screen down (once) */
+  #close() {
+    if (Battle.active === this) {
+      Battle.active = null;
+      Battle.#announce();
+      if (!this.#ended) {
+        sound.music("town");
+      }
     }
-    trainer.save();
-    await wait(300);
-    this.view.phase = "outro";
-    this.#emit();
-    await wait(500);
-    Battle.active = null;
-    Battle.#announce();
-    sound.music("town");
-    return outcome;
+  }
+
+  /** End the battle from outside (play mode stopped): the screen goes away now, and start() settles with "run" */
+  end() {
+    if (this.#ended) {
+      return;
+    }
+    this.#ended = true;
+    this.#giveUp?.();
+    this.#close();
   }
 
   /** Play a turn */
@@ -629,15 +679,27 @@ export class Battle {
     this.#flinched.clear();
     this.#protected.clear();
     //The player's Pokémon choose what to do (items, switching and running happen right away), then the opponents
-    const actions = [] as { slot: Slot; who: Creature; move: Move; aim: Slot | null }[];
-    for (const slot of this.#standing("ally")) {
-      const plan = await this.#plan(slot);
+    const actions = [] as { slot: Slot; who: Creature; move: Move; aim: Slot | null; pp?: number }[];
+    const mine = this.#standing("ally");
+    const plans = [] as ({ slot: Slot; who: Creature; move: Move; aim: Slot | null; pp?: number } | null)[];
+    for (let i = 0; i < mine.length;) {
+      const plan = await this.#plan(mine[i]);
       if (plan === "back") {
-        return null;
+        //Going back from the second Pokémon returns to the first one's choice when it picked a move (nothing has happened yet:
+        //its PP is spent when it moves); an item or a switch already happened, so the second one chooses again
+        if (i > 0 && plans[i - 1]) {
+          plans.pop();
+          i--;
+        }
+        continue;
       }
       if (typeof plan === "string") {
         return plan;
       }
+      plans.push(plan);
+      i++;
+    }
+    for (const plan of plans) {
       if (plan) {
         actions.push(plan);
       }
@@ -661,10 +723,14 @@ export class Battle {
     //Higher priority first, then a Quick Claw now and then, then the faster Pokémon (ties go to the player)
     const claws = new Map(actions.map(({ who }) => [who, who.held === "quick-claw" && Math.random() < 0.2]));
     actions.sort((a, b) => b.move.priority - a.move.priority || Number(claws.get(b.who)) - Number(claws.get(a.who)) || this.#speed(b.who) - this.#speed(a.who));
-    for (const { slot, who, move, aim } of actions) {
+    for (const { slot, who, move, aim, pp } of actions) {
       //Fainted, or replaced since the turn began: it doesn't act
       if (this.#field[slot] !== who || who.hp <= 0) {
         continue;
+      }
+      //The player's moves spend their PP now (choosing can still be undone until the turn starts)
+      if (pp !== undefined && who.moves[pp]) {
+        who.moves[pp].pp = Math.max(0, who.moves[pp].pp - 1);
       }
       const outcome = await this.#attack(slot, move, aim);
       if (outcome) {
@@ -685,7 +751,7 @@ export class Battle {
   }
 
   /** What one of the player's Pokémon does this turn: a move (and its target), nothing more (an item or a switch was used), going back, or the end of the battle */
-  async #plan(slot: Slot): Promise<{ slot: Slot; who: Creature; move: Move; aim: Slot | null } | null | "back" | Outcome> {
+  async #plan(slot: Slot): Promise<{ slot: Slot; who: Creature; move: Move; aim: Slot | null; pp?: number } | null | "back" | Outcome> {
     const me = this.#field[slot]!;
     await this.#say(`What will ${named(me)} do?`, 0);
     const action = await this.#menu([
@@ -717,7 +783,8 @@ export class Battle {
         if (choice < 0) {
           return "back";
         }
-        const move = assets.moves[me.moves[choice].key];
+        //A move missing from the data is used as Struggle (like the opponents' moves)
+        const move = assets.moves[me.moves[choice].key] ?? struggle;
         //Double battles: moves aimed at one Pokémon need a target
         let aim = this.#standing("foe")[0] ?? null;
         const aimed = move.power > 0 || (!move.effect?.self && !move.heal && !move.protect);
@@ -736,8 +803,7 @@ export class Battle {
           }
           aim = target;
         }
-        me.moves[choice].pp--;
-        return { slot, who: me, move, aim };
+        return { slot, who: me, move, aim, pp: choice };
       }
       case "bag": {
         const bag = trainer.bag;
@@ -746,7 +812,8 @@ export class Battle {
             ? !this.#opponent && !this.raid
             : items[id].kind === "revive"
               ? trainer.profile!.party.some((creature) => helps(id, creature))
-              : helps(id, me);
+              : //Only healing and curing items work in battle (Rare Candy and evolution stones wait until it's over)
+                (items[id].kind === "heal" || items[id].kind === "cure") && helps(id, me);
         //The bag screen, like the games (only items that help right now can be used)
         const choice = await ui.bag({ battle: { usable: (id) => bag.some((entry) => entry.id === id) && usable(id) } });
         if (!choice) {
@@ -1024,7 +1091,8 @@ export class Battle {
       stageMultiplier(Math.max(-6, Math.min(6, this.#stage(attacker, "accuracy") - this.#stage(defender, "evasion"))), true) *
       (abilityOf(attacker) === "compound-eyes" ? 1.3 : 1) *
       evasion;
-    if (Math.random() * 100 >= accuracy) {
+    //Moves on the user itself (Swords Dance, Double Team) never miss
+    if (target !== side && Math.random() * 100 >= accuracy) {
       await this.#say(`${named(attacker)}'s attack missed!`);
       return;
     }
@@ -1267,7 +1335,8 @@ export class Battle {
     const participants = [...this.#participants].filter((creature) => creature.hp > 0);
     const shared = trainer.profile?.share ? (trainer.profile.party ?? []).filter((creature) => creature.hp > 0 && !participants.includes(creature)) : [];
     for (const creature of [...participants, ...shared]) {
-      const amount = Math.max(1, Math.floor(total / participants.length / (shared.includes(creature) ? 2 : 1)));
+      //Every participant may have fainted (recoil): the Exp. Share still gives its half of the whole
+      const amount = Math.max(1, Math.floor(total / Math.max(1, participants.length) / (shared.includes(creature) ? 2 : 1)));
       if (creature.level >= this.#cap) {
         //Level cap: no more experience until the next badge
         if (!this.#capped.has(creature)) {

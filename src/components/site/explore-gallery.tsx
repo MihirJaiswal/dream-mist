@@ -29,16 +29,18 @@ const stars = [
 ];
 
 /** Explore gallery */
-export function ExploreGallery() {
-  const [cards, setCards] = useState<Card[] | null>(null);
+export function ExploreGallery({ initial = [] }: { initial?: Card[] }) {
+  const [cards, setCards] = useState<Card[] | null>(initial.length ? initial : null);
+  //The prerendered cards may be from the last deploy: until the live list arrives, don't claim a count or that nothing matches
+  const [live, setLive] = useState(false);
   const [error, setError] = useState("");
   const [user, setUser] = useState<string | null>(null);
   const [sort, setSort] = useState<(typeof sorts)[number]["key"]>("new");
   const [query, setQuery] = useState("");
   useEffect(() => {
     explore()
-      .then(setCards)
-      .catch((error: Error) => (setError(error.message), setCards([])));
+      .then((cards) => (setCards(cards), setLive(true)))
+      .catch((error: Error) => (setError(error.message), setCards((cards) => cards ?? []), setLive(true)));
     me().then((user) => setUser(user?.username ?? null));
   }, []);
   const shown = useMemo(() => {
@@ -62,12 +64,10 @@ export function ExploreGallery() {
         ))}
         <Cloud className="absolute -left-16 top-1 w-44 opacity-80 sm:-left-12 sm:top-10 sm:w-96" />
         <Cloud flip className="absolute -right-12 bottom-6 w-60 opacity-70 sm:w-80" />
-        <h1 className="relative font-pixel text-[32px] leading-[1.15] sm:text-[48px]">
-          <span className="text-[#f06aa6]">Explore</span>
-          <br />
-          <span className="text-white">games</span>
+        <h1 className="relative font-pixel text-[32px] leading-[1.15] text-white sm:text-[48px]">
+          Explore <span className="text-candy">games.</span>
         </h1>
-        <p className="relative mx-auto mt-4 max-w-[52ch] font-game text-[16px] leading-relaxed text-[#c9b8f5]">
+        <p className="relative mx-auto mt-4 max-w-[52ch] font-game text-[16px] leading-relaxed text-lilac">
           Play games made by other trainers, or fork one and make your own version on top.
         </p>
         <div className="relative mt-7 flex justify-center">
@@ -96,28 +96,28 @@ export function ExploreGallery() {
                 aria-selected={sort === key}
                 onClick={() => setSort(key)}
                 className={cn(
-                  "stepped h-11 px-4 font-pixel text-[11px] uppercase tracking-wide transition-colors",
-                  sort === key ? "bg-[#f06aa6] text-[#2a0a1e]" : "bg-[#1d1038] text-[#c9b8f5] shadow-[inset_0_0_0_3px_#3f2c74] hover:text-white",
+                  "stepped h-11 px-4 font-pixel text-[11px] uppercase tracking-wide transition-colors duration-150 ease-[steps(2)]",
+                  sort === key ? "bg-candy text-candy-ink" : "bg-plum text-lilac shadow-[inset_0_0_0_3px_var(--color-ridge)] hover:text-white",
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          <span className="ml-auto font-game text-[14px] text-[#8a7bb8] tabular-nums">
-            {cards ? `${shown.length} town${shown.length === 1 ? "" : "s"}` : ""}
+          <span className="ml-auto font-game text-[14px] text-haze tabular-nums">
+            {cards && live ? `${shown.length} town${shown.length === 1 ? "" : "s"}` : ""}
           </span>
         </div>
         <section className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {!cards ? (
-            Array.from({ length: 6 }, (_, i) => <div key={i} className="stepped h-80 animate-pulse bg-[#1d1038]" />)
-          ) : error || !shown.length ? (
-            <div className="stepped col-span-full flex flex-col items-center gap-3 bg-[#1d1038] px-4 py-16 text-center shadow-[inset_0_0_0_3px_#3f2c74]">
+            Array.from({ length: 6 }, (_, i) => <div key={i} className="stepped h-80 animate-pulse bg-plum" />)
+          ) : !shown.length ? (
+            <div className="stepped col-span-full flex flex-col items-center gap-3 bg-plum px-4 py-16 text-center shadow-[inset_0_0_0_3px_var(--color-ridge)]">
               <img src="/site/sprites/anim-517.gif" alt="" width={45} height={43} className="pixelated float h-auto w-20" />
               <b className="font-pixel text-[16px] text-white">
                 {error ? "Explore isn't available" : query ? "No game matches your search" : "No games published yet"}
               </b>
-              <p className="max-w-[46ch] font-game text-[15px] text-[#c9b8f5]">
+              <p className="max-w-[46ch] font-game text-[15px] text-lilac">
                 {error || (query ? "Try another name or creator." : "Make a game, then press Publish in the editor to share it here.")}
               </p>
               {!error && !query ? (

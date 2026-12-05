@@ -59,25 +59,49 @@ export const cloud = {
     }
     const { data } = await supabase().auth.getSession();
     await this.load(data.session?.user ?? null);
+    //The first event repeats the session just loaded (skipped since it's already the user, or being loaded)
     supabase().auth.onAuthStateChange((_, session) => {
       //Fires inside Supabase's own lock: load the profile afterwards
       setTimeout(() => this.load(session?.user ?? null), 0);
     });
   },
 
+  /** Latest account load (an older one finishing late is ignored) */
+  generation: 0,
+
+  /** Account being loaded */
+  loading: "",
+
   /** Read the profile of an account (internal) */
   async load(account: null | { id: string; email?: string }) {
     if (!account) {
+      this.generation++;
+      this.loading = "";
       if (this.user) {
         this.user = null;
         this.changed();
       }
       return;
     }
-    if (this.user?.id === account.id) {
+    if (this.user?.id === account.id || this.loading === account.id) {
       return;
     }
-    const { data } = await supabase().from("profiles").select("username").eq("id", account.id).maybeSingle();
+    const generation = ++this.generation;
+    this.loading = account.id;
+    const { data } = await supabase()
+      .from("profiles")
+      .select("username")
+      .eq("id", account.id)
+      .maybeSingle()
+      .then(
+        (result) => result,
+        () => ({ data: null }),
+      );
+    //Signed out, or another account loaded, meanwhile
+    if (generation !== this.generation) {
+      return;
+    }
+    this.loading = "";
     this.user = { id: account.id, username: data?.username ?? "trainer", email: account.email ?? "" };
     this.changed();
   },
@@ -85,6 +109,8 @@ export const cloud = {
   /** Log out */
   async logout() {
     await supabase().auth.signOut();
+    this.generation++;
+    this.loading = "";
     this.user = null;
     this.changed();
   },
@@ -92,7 +118,10 @@ export const cloud = {
   /** Trainer progress (party, badges, story progress) */
   trainer: {
     async get() {
-      const { data } = await supabase().from("trainers").select("data").eq("user_id", cloud.user!.id).maybeSingle();
+      const { data, error } = await supabase().from("trainers").select("data").eq("user_id", cloud.user!.id).maybeSingle();
+      if (error) {
+        fail(error);
+      }
       return data?.data ?? null;
     },
     async put(trainer: unknown) {
@@ -121,10 +150,13 @@ export const cloud = {
         fail(error);
       }
       //The saved copy carries its new id
-      await supabase()
+      const { error: stamped } = await supabase()
         .from("cities")
         .update({ data: { ...city, id: data.id } })
         .eq("id", data.id);
+      if (stamped) {
+        fail(stamped);
+      }
       return data as { id: string; invite: string };
     },
     /** Open a city from its id (anyone can play it, builders can edit it) */
@@ -153,7 +185,7 @@ export const cloud = {
     async publish(id: string, description: string, thumb = "") {
       const { error } = await supabase()
         .from("cities")
-        .update({ published: true, published_at: new Date().toISOString(), description: description.slice(0, 500), ...(thumb ? { thumb } : {}) })
+        .update({ published: true, description: description.slice(0, 500), ...(thumb ? { thumb } : {}) })
         .eq("id", id);
       if (error) {
         fail(error);

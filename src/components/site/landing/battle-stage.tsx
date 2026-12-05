@@ -1,17 +1,18 @@
 import { Dialogue } from "./dialogue";
 import { Cloud, Ledge } from "./pixel";
-import { Anim, Heading, Hp, Pink } from "./sprite";
+import { Anim, Heading, Hp } from "./sprite";
 
 /** Battles: the stage */
 export function BattleStage() {
   return (
-    <section className="relative px-4 pb-20 pt-24">
-      <Heading lead="Press Play and step into the game you just made">
-        Battle your way through <Pink>your own game.</Pink>
+    // Full bleed: a moonlit band across the whole window, the battle standing on the ledge
+    <section className="relative border-y-[3px] border-seam bg-[linear-gradient(#0d0720_0%,#24124a_55%,#1a0e36_100%)] px-4 pb-20 pt-24">
+      <Heading
+        sign="Route 102 · Battles"
+        lead="Wild Pokémon hide in tall grass, trainers walk up when they spot you, and Gym Leaders wait behind the doors you placed."
+      >
+        Then battle through it
       </Heading>
-      <p className="mx-auto mt-5 max-w-[52ch] text-center font-game text-[16px] leading-relaxed text-[#c9b8f5]">
-        Wild Pokémon hide in tall grass, trainers walk up when they spot you, and Gym Leaders wait behind the doors you placed.
-      </p>
       <div className="relative mx-auto mt-14 max-w-5xl">
         <Cloud flip className="absolute -left-8 -top-6 w-56 opacity-70" />
         <Cloud className="absolute -right-6 top-4 w-60 opacity-70" />

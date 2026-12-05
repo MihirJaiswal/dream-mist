@@ -73,13 +73,13 @@ function Timeline({ close, initial }: { close: () => void; initial: EditorEngine
                             )}
                           >
                             <span className="flex items-center gap-1.5">
-                              <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border font-mono text-[10px] text-muted-foreground">
+                              <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border font-mono text-[11px] text-muted-foreground">
                                 {i + 1}
                               </span>
                               <b className="truncate text-xs">{step.name}</b>
                             </span>
-                            {step.goal ? <span className="line-clamp-2 text-[11px] italic text-muted-foreground">“{goal(step)}”</span> : null}
-                            <span className={cn("text-[11px]", by.length ? "text-subtle-fg" : "text-destructive")}>
+                            {step.goal ? <span className="line-clamp-2 text-xs italic text-muted-foreground">“{goal(step)}”</span> : null}
+                            <span className={cn("text-xs", by.length ? "text-subtle-fg" : "text-destructive")}>
                               {by.length ? (
                                 `Done by ${by.join(", ")}`
                               ) : (
@@ -90,12 +90,12 @@ function Timeline({ close, initial }: { close: () => void; initial: EditorEngine
                               )}
                             </span>
                             {gates ? (
-                              <span className="text-[11px] text-subtle-fg">
+                              <span className="text-xs text-subtle-fg">
                                 {gates} gate tile{gates > 1 ? "s" : ""}
                               </span>
                             ) : null}
                             {unlocks.map((quest) => (
-                              <span key={quest.id} className="inline-flex w-fit items-center gap-1 rounded bg-select/15 px-1.5 py-0.5 text-[10px] text-select">
+                              <span key={quest.id} className="inline-flex w-fit items-center gap-1 rounded bg-select/15 px-1.5 py-0.5 text-[11px] text-select">
                                 <Scroll size={10} />
                                 Starts {quest.name}
                               </span>

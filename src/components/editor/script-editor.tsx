@@ -1,7 +1,7 @@
 "use client";
 
 import { SpeciesInput } from "@/components/editor/pokemon-picker";
-import { NumberInput, Tip, useDraft } from "@/components/editor/widgets";
+import { NumberInput, Tip, useCommit, useDraft } from "@/components/editor/widgets";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -93,13 +93,14 @@ function WhoSelect({
 /** Message of a "say" action (saves when leaving the field) */
 function Message({ value, onCommit }: { value: string; onCommit: (text: string) => void }) {
   const [text, setText] = useDraft(value);
+  const commit = useCommit(text !== value, () => text !== value && onCommit(text));
   return (
     <Textarea
       rows={2}
       value={text}
       placeholder="What they say…"
       onChange={(event) => setText(event.target.value)}
-      onBlur={() => text !== value && onCommit(text)}
+      onBlur={commit}
       className="min-h-14 text-sm"
     />
   );
@@ -429,7 +430,7 @@ export function ScriptEditor({
           {actions.map((action, i) => (
             <li key={i} className="grid gap-1.5 rounded-lg border border-border bg-card p-2">
               <div className="flex items-center gap-1">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border font-mono text-[10px] text-muted-foreground">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border font-mono text-[11px] text-muted-foreground">
                   {i + 1}
                 </span>
                 <b className="flex-1 truncate text-xs" title={kinds[action.do].hint}>
@@ -497,7 +498,7 @@ export function ScriptEditor({
           {menu.map((kind) => (
             <DropdownMenuItem key={kind} onSelect={() => add(kind)} className="flex-col items-start gap-0">
               <span className="text-sm">{kinds[kind].label}</span>
-              <span className="text-[11px] text-subtle-fg">{kinds[kind].hint}</span>
+              <span className="text-xs text-subtle-fg">{kinds[kind].hint}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

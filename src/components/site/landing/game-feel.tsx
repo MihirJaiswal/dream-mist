@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
-import { Heading, Pink, sprite } from "./sprite";
+import { Heading, sprite } from "./sprite";
 
 /** One thing from the GBA games: a little screen drawn with the game's own sprites, a name and a line about it */
 function Tile({ accent, title, screen, children }: { accent: string; title: string; screen: ReactNode; children: ReactNode }) {
   return (
-    <article className="flex flex-col border-4 border-[#0b0616] bg-[#1d1038] shadow-[inset_0_4px_0_#3f2c74,6px_6px_0_#0b0616]">
+    <article className="flex flex-col border-4 border-ink bg-plum shadow-panel">
       <div className="h-1.5" style={{ background: accent }} aria-hidden="true" />
       <div className="p-3 pb-0">
-        <div className="relative aspect-[3/2] overflow-hidden border-4 border-[#0b0616]" aria-hidden="true">
+        <div className="relative aspect-[3/2] overflow-hidden border-4 border-ink" aria-hidden="true">
           {screen}
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-balance font-pixel text-[16px] leading-snug text-white">{title}</h3>
-        <p className="mt-2 font-game text-[15px] leading-relaxed text-[#c9b8f5]">{children}</p>
+        <p className="mt-2 font-game text-[15px] leading-relaxed text-lilac">{children}</p>
       </div>
     </article>
   );
@@ -51,8 +51,8 @@ function Evolution() {
   return (
     <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,#304878,#101828_70%)]">
       <div className="relative size-[56%] max-w-40">
-        <img src={sprite(133)} alt="" className="pixelated feel-before absolute inset-0 size-full object-contain" />
-        <img src={sprite(197)} alt="" className="pixelated feel-after absolute inset-0 size-full object-contain" />
+        <img src={sprite(133)} alt="" width={64} height={64} loading="lazy" className="pixelated feel-before absolute inset-0 size-full object-contain" />
+        <img src={sprite(197)} alt="" width={64} height={64} loading="lazy" className="pixelated feel-after absolute inset-0 size-full object-contain" />
       </div>
       <div className="absolute bottom-2 right-2 flex gap-1">
         {["fire_stone", "water_stone", "thunder_stone", "moon_stone"].map((stone) => (
@@ -68,7 +68,14 @@ function Attack() {
   return (
     <div className="absolute inset-0 bg-[linear-gradient(#e8f8d8_0_55%,#b8e0a0_55%)]">
       <div className="absolute bottom-[14%] right-[10%] h-[14%] w-[38%] rounded-[50%] bg-[#90c878]" />
-      <img src={sprite(261)} alt="" className="pixelated absolute bottom-[18%] right-[14%] size-[36%] max-w-32 object-contain" />
+      <img
+        src={sprite(261)}
+        alt=""
+        width={64}
+        height={64}
+        loading="lazy"
+        className="pixelated absolute bottom-[18%] right-[14%] size-[36%] max-w-32 object-contain"
+      />
       {[0, 1, 2].map((i) => (
         <span key={i} className="feel-ember" style={{ animationDelay: `0s, ${i * 0.18}s`, top: `${44 + i * 8}%` }} />
       ))}
@@ -124,11 +131,15 @@ function Bag() {
 /** The game feel: the little things from the Game Boy Advance games, each drawn with the game's own sprites */
 export function GameFeel() {
   return (
-    <section className="px-4 py-20">
-      <Heading lead="All the little things from the Game Boy Advance games">
-        It plays like <Pink>the real thing.</Pink>
-      </Heading>
-      <div className="mx-auto mt-14 grid max-w-7xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <section className="mx-auto grid max-w-7xl gap-12 px-4 py-24 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
+      {/* Split: the heading stays in view on the left while the six screens scroll by on the right */}
+      <div className="lg:sticky lg:top-24 lg:self-start">
+        <Heading sign="Littleroot · Game feel" align="left" lead="All the little things from the Game Boy Advance games, drawn with their own sprites.">
+          It plays like the real thing
+        </Heading>
+        <img src="/site/sprites/anim-258.gif" alt="" width={86} height={98} className="pixelated float mt-10 hidden h-auto w-[86px] lg:block" />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
         <Tile accent="#f06aa6" title="Meet the Professor" screen={<Opening />}>
           A new game opens like Emerald: the Professor&apos;s welcome, boy or girl, your name, and a starter picked from his bag.
         </Tile>

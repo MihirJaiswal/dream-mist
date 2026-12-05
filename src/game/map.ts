@@ -11,10 +11,19 @@ import { arrow, COUNTER, ICE, ledge, WATER } from "./behaviors";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Display = any;
 
+/** Textures made by `piece`, by sprite and frame (shared by every sprite showing them, never destroyed) */
+const pieces = new Map<string, PIXI.Texture>();
+
 /** A texture of a sprite the game serves (game/sprites, from pret/pokeemerald), or one frame of it */
 function piece(name: string, frame?: PIXI.Rectangle) {
-  const base = PIXI.BaseTexture.from(`/game/sprites/${name}.png`, { scaleMode: PIXI.SCALE_MODES.NEAREST });
-  return new PIXI.Texture(base, frame);
+  const id = frame ? `${name}:${frame.x},${frame.y},${frame.width},${frame.height}` : name;
+  let texture = pieces.get(id);
+  if (!texture) {
+    const base = PIXI.BaseTexture.from(`/game/sprites/${name}.png`, { scaleMode: PIXI.SCALE_MODES.NEAREST });
+    texture = new PIXI.Texture(base, frame);
+    pieces.set(id, texture);
+  }
+  return texture;
 }
 
 /** Emerald's item ball, standing on a tile (hidden items are faded, for the editor) */

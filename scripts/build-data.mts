@@ -517,7 +517,7 @@ function pokedex({ force = false }) {
           name: english(data.names, name),
           type: data.type.name,
           power: data.power ?? 0,
-          accuracy: data.accuracy ?? 100,
+          accuracy: data.accuracy || 100,
           pp: data.pp ?? 10,
           class: data.damage_class.name,
           priority: data.priority ?? 0,

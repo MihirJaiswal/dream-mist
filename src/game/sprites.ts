@@ -41,6 +41,18 @@ const images = new Map<string, string>();
 /** Texture names registered by the last load */
 const registered = new Set<string>();
 
+/** Sliced custom sprite: its image on the GPU, its textures by name, and how it is drawn */
+type Loaded = { url: string; kind: Sprite["kind"]; layout?: Sprite["layout"]; base: PIXI.BaseTexture; textures: Map<string, PIXI.Texture>; scale: number };
+
+/** Sprites of the last load, by sprite id */
+const loaded = new Map<string, Loaded>();
+
+/** Sprites replaced by the last load, destroyed by the next one (the map was rebuilt since, so nothing draws them anymore) */
+let retired = [] as Loaded[];
+
+/** Number of the latest load (an older load that ends after it is dropped) */
+let generation = 0;
+
 /** Load an image */
 export function image(url: string) {
   return new Promise<HTMLImageElement>((solve, reject) => {
@@ -60,44 +72,91 @@ export function frameOf(img: { width: number; height: number }, layout: keyof ty
   return Number.isInteger(w) && Number.isInteger(h) ? { w, h } : null;
 }
 
-/** Register the textures of one sprite */
-export async function prepare(sprite: Sprite) {
+/** Slice one sprite into its textures (not registered yet) */
+async function slice(sprite: Sprite): Promise<Loaded> {
   const img = await image(sprite.url);
   const base = PIXI.BaseTexture.from(img, { scaleMode: PIXI.SCALE_MODES.NEAREST });
   const name = key(sprite.id);
-  const add = (texture: PIXI.Texture, id: string) => {
-    PIXI.Texture.removeFromCache(id);
-    PIXI.Texture.addToCache(texture, id);
-    registered.add(id);
-  };
-  if (sprite.kind === "pokemon") {
-    add(new PIXI.Texture(base), name);
+  const textures = new Map<string, PIXI.Texture>();
+  const { url, kind, layout: sheet } = sprite;
+  if (kind === "pokemon") {
+    textures.set(name, new PIXI.Texture(base));
     //Fits within about two tiles on the map
-    scales.set(name, Math.min(1, 32 / Math.max(img.width, img.height)));
-    images.set(sprite.id, sprite.url);
-    return { w: img.width, h: img.height };
+    return { url, kind, base, textures, scale: Math.min(1, 32 / Math.max(img.width, img.height)) };
   }
-  const layout = layouts[sprite.layout ?? "dreammist"];
-  const frame = frameOf(img, sprite.layout ?? "dreammist") ?? { w: Math.floor(img.width / layout.columns), h: Math.floor(img.height / layout.rows.length) };
+  const layout = layouts[sheet ?? "dreammist"];
+  const frame = frameOf(img, sheet ?? "dreammist") ?? { w: Math.floor(img.width / layout.columns), h: Math.floor(img.height / layout.rows.length) };
   layout.rows.forEach((dir, row) => {
     layout.frames.forEach((column, index) => {
-      add(new PIXI.Texture(base, new PIXI.Rectangle(column * frame.w, row * frame.h, frame.w, frame.h)), `${name}_${dir}_${index}`);
+      textures.set(`${name}_${dir}_${index}`, new PIXI.Texture(base, new PIXI.Rectangle(column * frame.w, row * frame.h, frame.w, frame.h)));
     });
   });
   //Frames are drawn one tile wide on the map
-  scales.set(name, 16 / frame.w);
-  return frame;
+  return { url, kind, layout: sheet, base, textures, scale: 16 / frame.w };
 }
 
-/** Load (or reload) the custom sprites of a city */
+/** Free a sliced sprite from the caches and the GPU */
+function dispose(sprite: Loaded) {
+  if (sprite.base.destroyed) {
+    return;
+  }
+  sprite.textures.forEach((texture) => texture.destroy());
+  sprite.base.destroy();
+}
+
+/** Register the textures of one sliced sprite */
+function register(id: string, sprite: Loaded) {
+  for (const [name, texture] of sprite.textures) {
+    PIXI.Texture.removeFromCache(name);
+    PIXI.Texture.addToCache(texture, name);
+    registered.add(name);
+  }
+  scales.set(key(id), sprite.scale);
+  if (sprite.kind === "pokemon") {
+    images.set(id, sprite.url);
+  }
+}
+
+/** Load (or reload) the custom sprites of a city (sprites that didn't change keep their textures) */
 export async function load(sprites: Sprite[] = []) {
-  for (const id of registered) {
-    PIXI.Texture.removeFromCache(id);
+  const token = ++generation;
+  const next = new Map<string, Loaded>();
+  const fresh = [] as Loaded[];
+  await Promise.all(
+    sprites
+      .filter(({ url }) => url)
+      .map(async (sprite) => {
+        const current = loaded.get(sprite.id);
+        if (current && current.url === sprite.url && current.kind === sprite.kind && current.layout === sprite.layout) {
+          next.set(sprite.id, current);
+          return;
+        }
+        const sliced = await slice(sprite).catch(() => null);
+        if (sliced) {
+          fresh.push(sliced);
+          next.set(sprite.id, sliced);
+        }
+      }),
+  );
+  //A newer load started meanwhile: it wins, drop what this one made
+  if (token !== generation) {
+    fresh.forEach(dispose);
+    return;
+  }
+  retired.forEach(dispose);
+  const kept = new Set(next.values());
+  retired = [...loaded.values()].filter((sprite) => !kept.has(sprite));
+  for (const name of registered) {
+    PIXI.Texture.removeFromCache(name);
   }
   registered.clear();
   scales.clear();
   images.clear();
-  await Promise.all(sprites.filter(({ url }) => url).map((sprite) => prepare(sprite).catch(() => null)));
+  loaded.clear();
+  for (const [id, sprite] of next) {
+    loaded.set(id, sprite);
+    register(id, sprite);
+  }
 }
 
 /** Map scale of a person or Pokémon texture (1 for built-in sprites) */

@@ -115,7 +115,7 @@ function Bring({
                   {city.width}×{city.height} · {city.people} on the map · edited {new Date(city.updated).toLocaleDateString()}
                 </small>
               </div>
-              {city.id === session.city?.id ? <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Open now</span> : null}
+              {city.id === session.city?.id ? <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">Open now</span> : null}
             </label>
           ))}
         </div>

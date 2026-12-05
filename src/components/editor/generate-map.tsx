@@ -9,7 +9,7 @@ import { type MapKind, newSeed } from "@/game/generator";
 import { session } from "@/game/session";
 import { ui } from "@/game/ui-bridge";
 import { DiceFive, MapTrifold, Path, Sparkle } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /** Open the map generator: a town or route laid out from a seed, previewed before it's made */
 export function generateMap(kind: MapKind = "town") {
@@ -21,15 +21,22 @@ function GenerateMap({ close, start }: { close: () => void; start: MapKind }) {
   const [seed, setSeed] = useState(newSeed);
   const [busy, setBusy] = useState(false);
 
+  //Typing a seed only redraws the preview once it pauses (each preview makes and draws a whole map)
+  const [settled, setSettled] = useState(seed);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(seed), 250);
+    return () => clearTimeout(timer);
+  }, [seed]);
+
   //The same seed always makes the same map, so the preview is what gets made
   const preview = useMemo(() => {
-    const made = session.editor.previewOutdoor(kind, seed.trim() || "0");
+    const made = session.editor.previewOutdoor(kind, settled.trim() || "0");
     if (!made) {
       return null;
     }
     const k = Math.min(1, 560 / (made.map.width * 16), 360 / (made.map.height * 16));
     return { ...made, picture: session.map.picture(made.map, k).toDataURL() };
-  }, [kind, seed]);
+  }, [kind, settled]);
 
   const where = preview ? { up: "north", down: "south", left: "west", right: "east" }[preview.side] : "";
   const from = preview ? (preview.beside === session.city ? "the outside map" : preview.beside.name) : "";
@@ -72,7 +79,15 @@ function GenerateMap({ close, start }: { close: () => void; start: MapKind }) {
               Seed
             </label>
             <Input id="generator-seed" value={seed} onChange={(event) => setSeed(event.target.value)} className="h-8 w-28 font-mono text-xs" maxLength={24} />
-            <Button variant="outline" size="sm" onClick={() => setSeed(newSeed())}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const next = newSeed();
+                setSeed(next);
+                setSettled(next);
+              }}
+            >
               <DiceFive />
               Re-roll
             </Button>
@@ -80,7 +95,7 @@ function GenerateMap({ close, start }: { close: () => void; start: MapKind }) {
         </div>
         {preview ? (
           <>
-            <div className="grid place-items-center overflow-hidden rounded-lg border border-border bg-[#0a0a0a] p-2">
+            <div className="grid place-items-center overflow-hidden rounded-lg border border-border bg-background p-2">
               <img src={preview.picture} alt={`Preview of ${preview.map.name}`} className="max-h-[360px] max-w-full [image-rendering:pixelated]" />
             </div>
             <p className="text-xs text-subtle-fg">

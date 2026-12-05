@@ -15,8 +15,7 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
   const MDX = page.data.body;
   //Breadcrumbs for search results: Docs, then the page
   const crumbs = [{ name: "Docs", url: "/docs" }, ...(page.url === "/docs" ? [] : [{ name: page.data.title, url: page.url }])];
-  const structured = {
-    "@context": "https://schema.org",
+  const breadcrumbs = {
     "@type": "BreadcrumbList",
     itemListElement: [{ name: siteName, url: "" }, ...crumbs].map(({ name, url }, i) => ({
       "@type": "ListItem",
@@ -25,6 +24,20 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
       item: `${siteUrl}${url}`,
     })),
   };
+  //What the page is, for search results: a how-to article about DreamMist, by its author
+  const article = {
+    "@type": "TechArticle",
+    headline: page.data.title,
+    description: page.data.description || undefined,
+    url: `${siteUrl}${page.url}`,
+    inLanguage: "en",
+    author: { "@id": "https://mihirjaiswal.com/#person" },
+    publisher: { "@id": "https://mihirjaiswal.com/#person" },
+    isPartOf: { "@id": `${siteUrl}/#website` },
+    about: { "@id": `${siteUrl}/#game` },
+    image: `${siteUrl}/opengraph-image`,
+  };
+  const structured = { "@context": "https://schema.org", "@graph": [breadcrumbs, article] };
   return (
     <DocsPage toc={page.data.toc}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, "\\u003c") }} />

@@ -27,29 +27,42 @@ export function Anim({
 /** HP bar over a Pokémon on the stage */
 export function Hp({ name, level, value }: { name: string; level: number; value: number }) {
   return (
-    <div className="stepped w-32 bg-[#1d1038] px-2 py-1.5 font-game text-[12px] text-white sm:w-36">
+    <div className="stepped w-32 bg-plum px-2 py-1.5 font-game text-[12px] text-white sm:w-36">
       <div className="flex justify-between">
         <span>{name}</span>
         <span>Lv{level}</span>
       </div>
-      <div className="mt-1 h-2 bg-[#0b0616] p-px">
+      <div className="mt-1 h-2 bg-ink p-px">
         <div className="h-full" style={{ width: `${value}%`, background: value > 50 ? "#5ee07a" : value > 20 ? "#f8c030" : "#f05038" }} />
       </div>
     </div>
   );
 }
 
-/** Two-line section heading: a small lead-in, then the title with one word in pink */
-export function Heading({ lead, children, className }: { lead?: string; children: ReactNode; className?: string }) {
+/**
+ * Section heading: the games' cream location sign ("Route 101"), then a big pixel title with a hard shadow and a line under it.
+ * `align` varies the composition from section to section
+ */
+export function Heading({
+  sign,
+  lead,
+  children,
+  align = "center",
+  className,
+}: {
+  sign: string;
+  lead?: ReactNode;
+  children: ReactNode;
+  align?: "center" | "left";
+  className?: string;
+}) {
   return (
-    <div className={cn("text-center", className)}>
-      {lead ? <p className="font-game text-[15px] text-[#c9b8f5]">{lead}</p> : null}
-      <h2 className="mt-2 text-balance font-pixel text-[30px] leading-[1.15] text-white sm:text-[44px]">{children}</h2>
+    <div className={cn("flex flex-col", align === "center" ? "items-center text-center" : "items-start text-left", className)}>
+      <p className="route-sign">{sign}</p>
+      <h2 className="mt-4 max-w-[18ch] text-balance font-pixel text-[28px] leading-[1.15] text-white [text-shadow:4px_4px_0_#0b0616] sm:text-[42px]">
+        {children}
+      </h2>
+      {lead ? <p className="mt-4 max-w-[52ch] font-game text-[16px] leading-relaxed text-lilac">{lead}</p> : null}
     </div>
   );
-}
-
-/** Pink word in a heading */
-export function Pink({ children }: { children: ReactNode }) {
-  return <span className="text-[#f06aa6]">{children}</span>;
 }

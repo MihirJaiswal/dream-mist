@@ -3,7 +3,7 @@
 import { openDialog } from "@/components/editor/dialogs";
 import { useEditor } from "@/components/editor/hooks";
 import { SpeciesInput, TypeBadge } from "@/components/editor/pokemon-picker";
-import { CanvasView, NumberInput, TextInput, Tip, useDraft } from "@/components/editor/widgets";
+import { CanvasView, NumberInput, TextInput, Tip, useCommit, useDraft } from "@/components/editor/widgets";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -183,14 +183,14 @@ function Roster({
                   i === current ? "border-select bg-card" : "border-transparent hover:bg-card",
                 )}
               >
-                <span className="w-3 text-center font-mono text-[10px] text-subtle-fg">{i + 1}</span>
+                <span className="w-3 text-center font-mono text-[11px] text-subtle-fg">{i + 1}</span>
                 <CanvasView className="h-[30px] w-[34px] shrink-0 overflow-hidden" make={() => portrait(member.species, 1)} deps={[member.species]} />
                 <span className="grid min-w-0 flex-1">
                   <span className="flex items-center gap-1 truncate text-sm font-medium">
                     {member.nickname || known?.name || "?"}
                     {member.shiny ? <Sparkle size={11} weight="fill" className="shrink-0 text-select" /> : null}
                   </span>
-                  <span className="flex min-w-0 items-center gap-1 text-[11px] text-subtle-fg">
+                  <span className="flex min-w-0 items-center gap-1 text-xs text-subtle-fg">
                     Lv {member.level}
                     {known?.types.map((type) => (
                       <span key={type} className="size-2 shrink-0 rounded-full" style={{ background: colors[type] }} title={type} />
@@ -198,12 +198,12 @@ function Roster({
                     {member.held ? <span className="truncate">· {items[member.held].name}</span> : null}
                   </span>
                 </span>
-                <span className="flex flex-col opacity-0 group-hover:opacity-100 group-aria-[current=true]:opacity-100 pointer-coarse:opacity-100">
+                <span className="flex flex-col opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 group-aria-[current=true]:opacity-100 pointer-coarse:opacity-100">
                   <button
                     aria-label="Send out earlier"
                     disabled={!i}
                     onClick={(event) => (event.stopPropagation(), onMove(i, i - 1))}
-                    className="grid size-4 place-items-center rounded text-subtle-fg hover:text-foreground disabled:opacity-20"
+                    className="grid h-5 w-6 place-items-center rounded text-subtle-fg hover:text-foreground disabled:opacity-20"
                   >
                     <ArrowUp size={11} />
                   </button>
@@ -211,7 +211,7 @@ function Roster({
                     aria-label="Send out later"
                     disabled={i === team.length - 1}
                     onClick={(event) => (event.stopPropagation(), onMove(i, i + 1))}
-                    className="grid size-4 place-items-center rounded text-subtle-fg hover:text-foreground disabled:opacity-20"
+                    className="grid h-5 w-6 place-items-center rounded text-subtle-fg hover:text-foreground disabled:opacity-20"
                   >
                     <ArrowDown size={11} />
                   </button>
@@ -232,12 +232,12 @@ function Roster({
       ) : null}
       {weak.length ? (
         <div className="mt-auto grid gap-1.5 rounded-lg border border-border bg-card p-2">
-          <p className="text-[11px] text-subtle-fg">Several of them are weak to</p>
+          <p className="text-xs text-subtle-fg">Several of them are weak to</p>
           <div className="flex flex-wrap gap-1.5">
             {weak.map(({ type, count }) => (
               <span key={type} className="flex items-center gap-1">
                 <TypeBadge type={type} />
-                <span className="text-[10px] text-subtle-fg">×{count}</span>
+                <span className="text-[11px] text-subtle-fg">×{count}</span>
               </span>
             ))}
           </div>
@@ -282,13 +282,13 @@ function MoveSlot({ moveKey, learnable, taken, onPick }: { moveKey?: string; lea
                 <b className="truncate text-sm">{move.name}</b>
                 <TypeBadge type={move.type} />
               </span>
-              <span className="flex flex-wrap gap-x-2.5 text-[11px] text-muted-foreground">
+              <span className="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
                 <span className="capitalize">{move.class}</span>
                 {move.power ? <span>Power {move.power}</span> : null}
                 <span>Acc {move.accuracy}</span>
                 <span>PP {move.pp}</span>
               </span>
-              {effectOf(move) ? <span className="truncate text-[11px] text-subtle-fg">{effectOf(move)}</span> : null}
+              {effectOf(move) ? <span className="truncate text-xs text-subtle-fg">{effectOf(move)}</span> : null}
             </>
           ) : (
             <span className="flex items-center gap-1.5 text-xs">
@@ -324,7 +324,7 @@ function MoveSlot({ moveKey, learnable, taken, onPick }: { moveKey?: string; lea
                   >
                     <span className="size-2 shrink-0 rounded-full" style={{ background: colors[data.type] }} />
                     <span className="flex-1 truncate">{data.name}</span>
-                    <span className="font-mono text-[10px] text-subtle-fg">
+                    <span className="font-mono text-[11px] text-subtle-fg">
                       {data.power || "—"} · Lv {level}
                     </span>
                   </CommandItem>
@@ -501,7 +501,7 @@ function MemberEditor({ member, update, onRemove }: { member: Member; update: (f
                 )}
               >
                 <b className="text-sm">{key === "random" ? "Random" : abilityName(key)}</b>
-                <span className="line-clamp-2 text-[11px] text-subtle-fg">
+                <span className="line-clamp-2 text-xs text-subtle-fg">
                   {key === "random" ? "One of its abilities, picked for each battle" : abilityAbout(key)}
                 </span>
               </button>
@@ -526,7 +526,7 @@ function MemberEditor({ member, update, onRemove }: { member: Member; update: (f
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-subtle-fg">The stats it raises and lowers light up on the bars above.</p>
+          <p className="text-xs text-subtle-fg">The stats it raises and lowers light up on the bars above.</p>
         </div>
         <div className="grid content-start gap-2">
           <Heading>Held item</Heading>
@@ -550,7 +550,7 @@ function MemberEditor({ member, update, onRemove }: { member: Member; update: (f
               );
             })}
           </div>
-          <p className="text-[11px] text-subtle-fg">{member.held ? items[member.held].about : "Hover an item to see what it does."}</p>
+          <p className="text-xs text-subtle-fg">{member.held ? items[member.held].about : "Hover an item to see what it does."}</p>
         </div>
       </section>
     </div>
@@ -575,16 +575,11 @@ function Line({
   onCommit: (text: string) => void;
 }) {
   const [text, setText] = useDraft(value);
+  const commit = useCommit(text !== value, () => text !== value && onCommit(text));
   return (
     <div className="grid content-start gap-2 rounded-xl border border-border bg-card p-3">
       <p className="text-sm font-medium">{label}</p>
-      <Textarea
-        rows={3}
-        value={text}
-        placeholder={placeholder}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={() => text !== value && onCommit(text)}
-      />
+      <Textarea rows={3} value={text} placeholder={placeholder} onChange={(event) => setText(event.target.value)} onBlur={commit} />
       <p className="rounded-md border-2 border-[#4a4e5e] bg-[#f8f8f4] px-3 py-2 font-pixel text-[11px] leading-relaxed text-[#4a4a52]">
         {text.trim() ? `${name}: ${text.trim().split(/\n\s*\n/)[0]}` : `${name} stays quiet.`}
       </p>

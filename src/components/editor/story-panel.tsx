@@ -101,7 +101,7 @@ function QuestLane({ editor, quest, steps }: { editor: EditorEngine; quest: Ques
         </Select>
       </Field>
       <Hint>It shows in the player&apos;s Journal once its first step is done, and stays secret until then.</Hint>
-      <Steps editor={editor} steps={steps} empty="No steps yet." />
+      <Steps editor={editor} steps={steps} empty="No steps yet. Add the first thing the player does for this quest." />
       <Button variant="outline" size="sm" onClick={() => editor.addStep(quest.id)}>
         <Plus />
         Add step
@@ -177,7 +177,7 @@ function Steps({ editor, steps, empty }: { editor: EditorEngine; steps: Step[]; 
                   <X size={13} />
                 </button>
               </div>
-              <p className="px-1 text-[11px] text-subtle-fg">
+              <p className="px-1 text-xs text-subtle-fg">
                 {[
                   by.length ? `Done by ${by.join(", ")}` : "Nobody completes it yet",
                   count ? `${count} gate tile${count > 1 ? "s" : ""}` : "",
@@ -263,7 +263,7 @@ function Blocker({ editor, step }: { editor: EditorEngine; step: Step }) {
                 )}
               >
                 <CanvasView className="size-8" make={() => editor.stampCanvas({ w: 1, h: 1, tiles: [tile] }, 2)} deps={[tile]} />
-                <span className="w-full truncate text-center text-[10px] text-muted-foreground">{name}</span>
+                <span className="w-full truncate text-center text-[11px] text-muted-foreground">{name}</span>
               </button>
             ))}
           </div>
@@ -289,7 +289,7 @@ function BlockingPeople({ editor, step }: { editor: EditorEngine; step: Step }) 
           <CanvasView className="h-8 w-6" make={() => preview(texture(npc.sprite || "hiker", "down"), 1)} deps={[npc.sprite]} />
           <div className="min-w-0 flex-1">
             <b className="block truncate text-xs">{npc.name || "Someone"}</b>
-            <small className="text-[11px] text-subtle-fg">
+            <small className="text-xs text-subtle-fg">
               stands at {npc.x}, {npc.y}
             </small>
           </div>

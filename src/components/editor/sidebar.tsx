@@ -2,6 +2,7 @@
 
 import { DoorsPanel } from "@/components/editor/doors-panel";
 import { useEditor } from "@/components/editor/hooks";
+import { mod } from "@/components/editor/keys";
 import { LayersPane, MapsPane } from "@/components/editor/panes";
 import { PeoplePanel } from "@/components/editor/people-panel";
 import { StoryPanel } from "@/components/editor/story-panel";
@@ -13,8 +14,6 @@ import { targets } from "@/game/editor/constants";
 import { CollisionPanel, EventsPanel } from "@/components/editor/events-panel";
 import { ClipboardText, Copy, Scissors, SelectionPlus, Stamp, Trash } from "@phosphor-icons/react";
 import { useState } from "react";
-
-const mod = typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 /** Select tool: copy, cut, paste, delete, or turn the selection into a brush */
 function SelectionPanel() {
@@ -53,9 +52,9 @@ function SelectionPanel() {
             onClick={run}
             className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           >
-            <Icon size={15} />
+            <Icon size={16} />
             <span className="flex-1 text-left">{label}</span>
-            {key ? <kbd className="font-mono text-[10px] text-subtle-fg">{key}</kbd> : null}
+            {key ? <kbd className="font-mono text-[11px] text-subtle-fg">{key}</kbd> : null}
           </button>
         ))}
       </div>

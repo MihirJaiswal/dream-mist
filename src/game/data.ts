@@ -494,13 +494,15 @@ export function sanitize(raw: Partial<City>, root?: City): City {
     }
   });
   city.zones = Array.isArray(raw.zones) ? raw.zones.filter((zone) => zone && typeof zone === "object").map(cleanZone) : city.zones;
-  city.npcs = Array.isArray(raw.npcs) ? raw.npcs : [];
-  city.spawn = raw.spawn ?? city.spawn;
+  city.npcs = npcs(raw.npcs, city);
+  if (raw.spawn && typeof raw.spawn === "object" && inBounds(raw.spawn.x, city.width) && inBounds(raw.spawn.y, city.height)) {
+    city.spawn = { x: raw.spawn.x, y: raw.spawn.y };
+  }
   city.doors = Array.isArray(raw.doors) ? raw.doors.filter((door) => door && Number.isFinite(door.x) && Number.isFinite(door.y)) : [];
   city.story = Array.isArray(raw.story) ? raw.story.filter((step) => step && step.id) : [];
   city.triggers = triggers(raw.triggers, city);
   for (const npc of city.npcs) {
-    if (npc?.script) {
+    if (npc.script) {
       npc.script = { actions: cleanActions(npc.script.actions), once: npc.script.once !== false };
     }
   }
@@ -582,6 +584,46 @@ function cleanZone(zone: Zone): Zone {
     color: Number(zone.color) || 0x2ecc40,
     creatures,
   };
+}
+
+/** Is a value a whole number from 0 to `size` - 1 */
+function inBounds(value: unknown, size: number) {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < size;
+}
+
+/** People of an imported map: standing on it, with the fields everything reads (trainers always have a team) */
+function npcs(raw: unknown, city: City): Npc[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const roles = ["talk", "trainer", "healer", "wild", "shop", "item", "obstacle", "daycare", "raid"];
+  const directions = ["up", "down", "left", "right"];
+  return raw
+    .filter((npc) => npc && typeof npc === "object" && inBounds(npc.x, city.width) && inBounds(npc.y, city.height))
+    .map((npc: Npc) => {
+      const clean: Npc = {
+        ...npc,
+        sprite: typeof npc.sprite === "string" ? npc.sprite : "",
+        dir: directions.includes(npc.dir) ? npc.dir : "down",
+        name: typeof npc.name === "string" ? npc.name : "",
+        dialogue: typeof npc.dialogue === "string" ? npc.dialogue : "",
+        role: roles.includes(npc.role) ? npc.role : "talk",
+        wander: npc.wander === true,
+      };
+      if (npc.trainer && typeof npc.trainer === "object") {
+        const team = Array.isArray(npc.trainer.team) ? npc.trainer.team : [];
+        clean.trainer = { ...npc.trainer, team: team.filter((member) => member && typeof member === "object") };
+      } else {
+        delete clean.trainer;
+      }
+      if (npc.creature && typeof npc.creature !== "object") {
+        delete clean.creature;
+      }
+      if (npc.script && typeof npc.script !== "object") {
+        delete clean.script;
+      }
+      return clean;
+    });
 }
 
 /** Valid triggers of an imported map (kept inside it) */
@@ -724,20 +766,100 @@ export const storage = {
   },
 };
 
+/** Each saved city has its own key (saving one doesn't rewrite all the others) */
+const saved = "dreammist.city.";
+
+/** Cities saved before that, all under one key, moved to their own keys (false while some are left) */
+let migrated = false;
+
+/** Move cities saved under the old single key to their own keys, one at a time so a nearly full storage still has room */
+function migrate() {
+  if (migrated) {
+    return;
+  }
+  try {
+    const value = localStorage.getItem("dreammist.library");
+    const legacy = (value ? JSON.parse(value) : {}) as Record<string, City>;
+    const flush = () =>
+      Object.keys(legacy).length ? localStorage.setItem("dreammist.library", JSON.stringify(legacy)) : localStorage.removeItem("dreammist.library");
+    let moved = false;
+    for (const [id, city] of Object.entries(legacy)) {
+      //Saved again since: its own key is newer
+      if (localStorage.getItem(saved + id) === null) {
+        try {
+          localStorage.setItem(saved + id, JSON.stringify(city));
+        } catch {
+          //Free the space of the cities already moved, then try once more
+          if (!moved) {
+            break;
+          }
+          flush();
+          moved = false;
+          localStorage.setItem(saved + id, JSON.stringify(city));
+        }
+      }
+      delete legacy[id];
+      moved = true;
+    }
+    if (value !== null) {
+      flush();
+    }
+    migrated = !Object.keys(legacy).length;
+  } catch {
+    //Storage unavailable or still full: the old key keeps the cities left and is still read
+  }
+}
+
 /** Saved cities */
 export const library = {
   list() {
-    return Object.values(storage.get<Record<string, City>>("library", {})).sort((a, b) => b.updated - a.updated);
+    migrate();
+    const cities = { ...storage.get<Record<string, City>>("library", {}) };
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(saved)) {
+          try {
+            const city = JSON.parse(localStorage.getItem(key) ?? "null") as City | null;
+            if (city && typeof city === "object") {
+              cities[key.slice(saved.length)] = city;
+            }
+          } catch {
+            //Damaged save: skip it
+          }
+        }
+      }
+    } catch {
+      //Storage unavailable
+    }
+    return Object.values(cities).sort((a, b) => b.updated - a.updated);
   },
   save(city: City) {
-    const cities = storage.get<Record<string, City>>("library", {});
+    migrate();
     city.updated = Date.now();
-    cities[city.id] = city;
-    return storage.set("library", cities);
+    try {
+      localStorage.setItem(saved + city.id, JSON.stringify(city));
+    } catch {
+      return false;
+    }
+    //Still under the old key too (storage was full): drop that older copy
+    if (!migrated) {
+      migrate();
+    }
+    return true;
   },
   remove(id: string) {
+    migrate();
+    try {
+      localStorage.removeItem(saved + id);
+    } catch {
+      //Storage unavailable
+    }
+    //Also from the old key (cities left there when storage was full, or saved by a tab still running an older version)
     const cities = storage.get<Record<string, City>>("library", {});
-    delete cities[id];
-    storage.set("library", cities);
+    if (Object.hasOwn(cities, id)) {
+      delete cities[id];
+      storage.set("library", cities);
+    }
   },
 };

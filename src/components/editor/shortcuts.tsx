@@ -1,6 +1,7 @@
 "use client";
 
 import { openDialog } from "@/components/editor/dialogs";
+import { keyLabel } from "@/components/editor/keys";
 import { journalDialog, townMap, wildDialog } from "@/components/editor/trainer-dialogs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { session } from "@/game/session";
@@ -100,7 +101,7 @@ export function shortcutsSheet() {
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>⌘ is Ctrl on Windows and Linux. Press ? anytime to see this list.</DialogDescription>
+          <DialogDescription>Press ? anytime to see this list.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {shortcuts.map(({ group, keys }) => (
@@ -111,7 +112,7 @@ export function shortcutsSheet() {
                   <div key={key} className="flex items-baseline justify-between gap-3 text-sm">
                     <dt className="text-muted-foreground">{action}</dt>
                     <dd className="shrink-0">
-                      <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px]">{key}</kbd>
+                      <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">{keyLabel(key)}</kbd>
                     </dd>
                   </div>
                 ))}

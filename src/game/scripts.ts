@@ -167,7 +167,7 @@ export function scripts(city: City) {
   return [...city.npcs.flatMap(({ script }) => (script ? lists(script.actions) : [])), ...city.triggers.flatMap(({ actions }) => lists(actions))];
 }
 
-/** Someone was removed from a map: actions about them are dropped, and those about people after them follow their new index */
+/** Someone was removed from a map: actions about them are dropped (what they say or ask becomes narration), and those about people after them follow their new index */
 export function reindex(city: City, removed: number) {
   for (const list of scripts(city)) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -177,8 +177,8 @@ export function reindex(city: City, removed: number) {
         continue;
       }
       if (index === removed) {
-        //A message keeps its text as narration
-        if (action.do === "say") {
+        //A message or a question keeps its text as narration (and a question its answers)
+        if (action.do === "say" || action.do === "ask") {
           delete action.who;
         } else {
           list.splice(i, 1);

@@ -351,7 +351,7 @@ export function teamOf(members: Member[]) {
     .map(({ species: id, level, held, moves, ability, nature, nickname, shiny }) => {
       const creature = create(id, level, {
         shiny: Boolean(shiny),
-        ...(nature && nature in natures ? { nature } : {}),
+        ...(nature && Object.hasOwn(natures, nature) ? { nature } : {}),
         ...(ability && species(id).abilities?.includes(ability) ? { ability } : {}),
         ...(held && holdable.includes(held) ? { held } : {}),
       });

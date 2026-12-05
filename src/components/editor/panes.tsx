@@ -33,13 +33,13 @@ export function MapsPane() {
         tabIndex={0}
         title={!id ? "Edit the outside map" : outdoor ? "Edit this outdoor map" : "Edit this interior"}
         onClick={() => !active && session.openArea(id)}
-        onKeyDown={(event) => event.key === "Enter" && session.openArea(id)}
+        onKeyDown={(event) => ["Enter", " "].includes(event.key) && event.target === event.currentTarget && (event.preventDefault(), session.openArea(id))}
         className={cn(
           "group flex h-8 items-center gap-2 rounded-md px-2 pointer-coarse:h-10 text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
           active && "bg-muted text-foreground",
         )}
       >
-        <Icon size={15} className="shrink-0" />
+        <Icon size={16} className="shrink-0" />
         {active && id ? (
           <TextInput
             aria-label="Map name"
@@ -70,7 +70,7 @@ export function MapsPane() {
                   editor.removeInterior(id);
                 }
               }}
-              className="grid size-6 place-items-center rounded text-subtle-fg opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+              className="grid size-6 place-items-center rounded text-subtle-fg opacity-0 hover:text-destructive group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             >
               <Trash size={14} />
             </button>
@@ -97,7 +97,7 @@ export function MapsPane() {
             <DropdownMenuTrigger asChild>
               <button
                 title="Add a map"
-                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex h-6 items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <Plus size={12} />
                 Map
@@ -164,9 +164,14 @@ export function LayersPane() {
           hidden && "opacity-50",
         )}
       >
-        <Icon size={15} className="shrink-0" weight={active ? "fill" : "regular"} />
+        <Icon size={16} className="shrink-0" weight={active ? "fill" : "regular"} />
         <span className="flex-1 truncate">{label}</span>
-        <span className={cn("flex items-center opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100", (hidden || locked) && "opacity-100")}>
+        <span
+          className={cn(
+            "flex items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100",
+            (hidden || locked) && "opacity-100",
+          )}
+        >
           {editor.canHide(key) ? (
             <button
               aria-label={hidden ? "Show layer" : "Hide layer"}
@@ -188,7 +193,7 @@ export function LayersPane() {
             {locked ? <Lock size={14} /> : <LockOpen size={14} />}
           </button>
         </span>
-        <kbd className="w-4 text-center font-mono text-[10px] text-subtle-fg">{index < 9 ? index + 1 : ""}</kbd>
+        {index < 9 ? <kbd className="w-4 text-center font-mono text-[11px] text-subtle-fg">{index + 1}</kbd> : <span className="w-4" />}
       </div>
     );
   };

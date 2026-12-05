@@ -6,7 +6,7 @@ import { SpeciesInput } from "@/components/editor/pokemon-picker";
 import { ScriptEditor } from "@/components/editor/script-editor";
 import { battleDesigner } from "@/components/editor/battle-designer";
 import { fieldIds, fields } from "@/game/fields";
-import { CanvasView, Field, Hint, NumberInput, Removable, TextInput, Tip, useDraft } from "@/components/editor/widgets";
+import { CanvasView, Field, Hint, NumberInput, Removable, TextInput, Tip, useCommit, useDraft } from "@/components/editor/widgets";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -242,8 +242,9 @@ export function PeoplePanel({ onSprite }: { onSprite: OnSprite }) {
   }
   const kind = kindOf(npc);
   const update = (fn: () => void) => editor.mutate(fn);
+  //Keyed by the selection so a half-typed field saves onto the one it was typed for, never onto the next one picked
   return (
-    <div className="grid grid-cols-1 gap-3">
+    <div key={editor.selected} className="grid grid-cols-1 gap-3">
       <div className="flex items-center gap-2">
         <Tip label="Back to everyone on this map">
           <button
@@ -257,7 +258,7 @@ export function PeoplePanel({ onSprite }: { onSprite: OnSprite }) {
         <Look editor={editor} npc={npc} />
         <div className="min-w-0 flex-1">
           <b className="block truncate text-sm">{label(npc)}</b>
-          <small className="text-[11px] text-subtle-fg">
+          <small className="text-xs text-subtle-fg">
             {kinds[kind].label} at {npc.x}, {npc.y}
           </small>
         </div>
@@ -308,12 +309,13 @@ function Words({
   speaker?: Npc;
 }) {
   const [text, setText] = useDraft(value);
+  const commit = useCommit(text !== value, () => text !== value && onCommit(text));
   //Preview shows the text as typed, even before it's saved
   const preview = speaker ? (
     <Tip label="Preview" description="See it in the game's dialogue box">
       <button
         onClick={() => session.preview(speaker, text || placeholder)}
-        className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <Eye size={13} />
         Preview
@@ -322,13 +324,7 @@ function Words({
   ) : null;
   return (
     <Field label={label} action={preview}>
-      <Textarea
-        rows={rows}
-        value={text}
-        placeholder={placeholder}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={() => text !== value && onCommit(text)}
-      />
+      <Textarea rows={rows} value={text} placeholder={placeholder} onChange={(event) => setText(event.target.value)} onBlur={commit} />
     </Field>
   );
 }
@@ -426,7 +422,7 @@ function ObstacleForm({ editor, npc, update }: { editor: EditorEngine; npc: Npc;
           >
             <CanvasView make={() => editor.stampCanvas({ w: 1, h: 1, tiles: [fields[key].tile] }, 2)} deps={[key]} />
             {fields[key].label}
-            <small className="text-[10px] text-subtle-fg">{fields[key].move}</small>
+            <small className="text-[11px] text-subtle-fg">{fields[key].move}</small>
           </button>
         ))}
       </div>
@@ -449,7 +445,7 @@ function PersonScript({ editor, npc, index, update }: { editor: EditorEngine; np
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle-fg">Script</p>
         {script ? (
-          <button onClick={() => update(() => delete npc.script)} className="text-[11px] text-subtle-fg hover:text-destructive">
+          <button onClick={() => update(() => delete npc.script)} className="text-xs text-subtle-fg hover:text-destructive">
             Remove script
           </button>
         ) : null}
@@ -859,7 +855,7 @@ function PokemonForm({ editor, npc, update, onSprite }: { editor: EditorEngine; 
               )}
             >
               <b className="text-xs">{title}</b>
-              <small className="text-[11px] leading-snug text-subtle-fg">{text}</small>
+              <small className="text-xs leading-snug text-subtle-fg">{text}</small>
             </button>
           ))}
         </div>

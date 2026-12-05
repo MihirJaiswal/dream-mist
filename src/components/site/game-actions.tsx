@@ -2,7 +2,7 @@
 
 import { openLogin } from "@/components/login";
 import { PixelButton } from "@/components/site/landing/pixel";
-import { type Card, like, me } from "@/lib/api";
+import { type Card, like, likedCity, me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { GitFork, Heart, LinkSimple, PencilSimple, Play } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
@@ -12,18 +12,48 @@ import { toast } from "sonner";
 export function GameActions({ city }: { city: Card }) {
   const [user, setUser] = useState<string | null>(null);
   const [liked, setLiked] = useState({ liked: false, likes: city.likes });
+  //The page is rendered without a session, so whether you liked it is looked up here; the button waits for it (a click could otherwise unlike)
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    me().then((account) => setUser(account?.username ?? null));
-  }, []);
+    let live = true;
+    me().then(async (account) => {
+      if (!live) {
+        return;
+      }
+      setUser(account?.username ?? null);
+      if (account) {
+        const known = await likedCity(city.id).catch(() => null);
+        if (!live) {
+          return;
+        }
+        if (known === null) {
+          //Couldn't tell: leave the button off rather than risk removing a like
+          return;
+        }
+        setLiked((current) => ({ liked: known, likes: Math.max(current.likes, known ? 1 : 0) }));
+      }
+      setReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [city.id]);
   const mine = Boolean(user) && city.owner === user;
   const toggle = async () => {
     if (!user) {
       return openLogin("like");
     }
+    if (!ready || busy) {
+      return;
+    }
+    setBusy(true);
     try {
       setLiked(await like(city.id));
     } catch (error) {
       toast.error("Couldn't update your like", { description: (error as Error).message });
+    } finally {
+      setBusy(false);
     }
   };
   const copy = async () => {
@@ -52,17 +82,18 @@ export function GameActions({ city }: { city: Card }) {
       )}
       <button
         onClick={toggle}
+        disabled={!ready || busy}
         aria-pressed={liked.liked}
         className={cn(
-          "stepped inline-flex h-11 items-center gap-2 bg-[#1d1038] px-4 font-pixel text-[11px] uppercase text-[#c9b8f5] shadow-[inset_0_0_0_3px_#3f2c74] hover:text-white",
-          liked.liked && "text-[#f06aa6]",
+          "stepped inline-flex h-11 items-center gap-2 bg-plum px-4 font-pixel text-[11px] uppercase tracking-wide text-lilac shadow-[inset_0_0_0_3px_var(--color-ridge)] transition-colors duration-150 ease-[steps(2)] hover:text-white disabled:cursor-wait disabled:opacity-60",
+          liked.liked && "text-candy",
         )}
       >
-        <Heart size={14} weight={liked.liked ? "fill" : "regular"} /> {liked.likes}
+        <Heart size={14} weight={liked.liked ? "fill" : "regular"} /> <span className="tabular-nums">{liked.likes}</span>
       </button>
       <button
         onClick={copy}
-        className="stepped inline-flex h-11 items-center gap-2 bg-[#1d1038] px-4 font-pixel text-[11px] uppercase text-[#c9b8f5] shadow-[inset_0_0_0_3px_#3f2c74] hover:text-white"
+        className="stepped inline-flex h-11 items-center gap-2 bg-plum px-4 font-pixel text-[11px] uppercase tracking-wide text-lilac shadow-[inset_0_0_0_3px_var(--color-ridge)] transition-colors duration-150 ease-[steps(2)] hover:text-white"
       >
         <LinkSimple size={14} /> Copy link
       </button>

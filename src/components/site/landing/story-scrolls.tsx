@@ -89,13 +89,13 @@ function Side({ story, side, moved, onPick }: { story: Story; side: "left" | "ri
         key={story.starter.id}
         className={cn(
           moved && "hop",
-          "stepped absolute inset-y-0 flex flex-col items-center justify-center gap-3 bg-[#1d1038] shadow-[inset_0_0_0_4px_#3f2c74] transition-colors group-hover:bg-[#24153f]",
+          "stepped absolute inset-y-0 flex flex-col items-center justify-center gap-3 bg-plum shadow-[inset_0_0_0_4px_var(--color-ridge)] transition-colors duration-150 ease-[steps(2)] group-hover:bg-[#24153f]",
           left ? "left-10 right-0" : "left-0 right-10",
         )}
       >
         <Starter starter={story.starter} scale={story.starter.big} />
-        <span className="font-game text-[13px] text-[#c9b8f5]">{story.kind}</span>
-        <span className="blink font-pixel text-[10px] text-[#f06aa6] opacity-0 group-hover:opacity-100">▶ Read</span>
+        <span className="font-game text-[13px] text-lilac">{story.kind}</span>
+        <span className="blink font-pixel text-[10px] text-candy opacity-0 group-hover:opacity-100">▶ Read</span>
       </span>
     </button>
   );
@@ -108,23 +108,23 @@ function Main({ story, moved }: { story: Story; moved: boolean }) {
       <div className="roller-left absolute -bottom-4 -top-4 w-8 stepped bg-[#7d62c9] shadow-[inset_-6px_0_0_#4a3590] sm:w-10" aria-hidden="true" />
       <div className="roller-right absolute -bottom-4 -top-4 w-8 stepped bg-[#7d62c9] shadow-[inset_6px_0_0_#4a3590] sm:w-10" aria-hidden="true" />
       <div className="unroll">
-        <div className="stepped relative bg-[#1d1038] px-6 py-8 text-white shadow-[inset_0_0_0_4px_#3f2c74] sm:px-12">
+        <div className="stepped relative bg-plum px-6 py-8 text-white shadow-[inset_0_0_0_4px_var(--color-ridge)] sm:px-12">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Starter starter={story.starter} scale={1} />
               <div>
-                <h2 className="font-pixel text-[22px] leading-none sm:text-[28px]">{story.title}</h2>
-                <p className="mt-1 font-game text-[14px] text-[#c9b8f5]">{story.tagline}</p>
+                <h3 className="font-pixel text-[22px] leading-none sm:text-[28px]">{story.title}</h3>
+                <p className="mt-1 font-game text-[14px] text-lilac">{story.tagline}</p>
               </div>
             </div>
-            <span className="font-pixel text-[13px] text-[#f06aa6]">{story.kind}</span>
+            <span className="font-pixel text-[13px] text-candy">{story.kind}</span>
           </div>
           <ol className="mt-6 grid gap-3 sm:grid-cols-3">
             {story.steps.map(({ name, detail, done }, i) => (
-              <li key={name} className="stepped bg-[#2a1a52] p-3 shadow-[inset_0_0_0_3px_#3f2c74]">
-                <span className={cn("font-pixel text-[11px]", done ? "text-[#5ee07a]" : "text-[#f06aa6]")}>{done ? "✓ Done" : `Step ${i + 1}`}</span>
+              <li key={name} className="stepped bg-plum-hi p-3 shadow-[inset_0_0_0_3px_var(--color-ridge)]">
+                <span className={cn("font-pixel text-[11px]", done ? "text-[#5ee07a]" : "text-candy")}>{done ? "✓ Done" : `Step ${i + 1}`}</span>
                 <p className="mt-1 font-game text-[16px] font-bold leading-tight">{name}</p>
-                <p className="mt-1 font-game text-[13px] text-[#c9b8f5]">{detail}</p>
+                <p className="mt-1 font-game text-[13px] text-lilac">{detail}</p>
               </li>
             ))}
           </ol>
@@ -165,8 +165,8 @@ export function StoryScrolls() {
               aria-selected={active}
               onClick={() => pick(order.indexOf(stories.indexOf(story)))}
               className={cn(
-                "stepped flex flex-col items-center gap-1 px-3 pb-2 pt-1 font-pixel text-[11px] transition-colors",
-                active ? "bg-[#f06aa6] text-[#2a0a1e]" : "bg-[#1d1038] text-[#c9b8f5] shadow-[inset_0_0_0_3px_#3f2c74]",
+                "stepped flex flex-col items-center gap-1 px-3 pb-2 pt-1 font-pixel text-[11px] transition-colors duration-150 ease-[steps(2)]",
+                active ? "bg-candy text-candy-ink" : "bg-plum text-lilac shadow-[inset_0_0_0_3px_var(--color-ridge)]",
               )}
             >
               <Starter starter={story.starter} className="h-12 w-auto" />

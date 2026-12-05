@@ -7,6 +7,7 @@ import { brushes } from "@/game/brushes";
 import { library, type Npc, storage } from "@/game/data";
 import { trainer } from "@/game/trainer";
 import { cn } from "@/lib/utils";
+import { Minus, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 //=================================================================================================
@@ -36,7 +37,10 @@ function firstVisit() {
 const defaults = ["Welcome to our town!", "Pika pika!"];
 
 /** Town at the start of the tour, to notice what changed */
-type Start = { name: string; ground: number[]; npcs: Set<Npc> };
+type Start = { name: string; ground: number[]; npcs: Set<string> };
+
+/** Who stands where: people have no id, and undo/redo rebuilds them, so their tile tells them apart */
+const spot = ({ x, y }: Npc) => `${x},${y}`;
 
 /** Guided first build: name the town, paint a path, add someone, give them a line, then play and talk to them */
 export function Tour() {
@@ -62,7 +66,7 @@ export function Tour() {
 
   //Remember the town as it was when the tour opened
   if (shown && !start && session.ready) {
-    setStart({ name: session.city.name, ground: [...session.city.layers.ground], npcs: new Set(session.city.npcs) });
+    setStart({ name: session.city.name, ground: [...session.city.layers.ground], npcs: new Set(session.city.npcs.map(spot)) });
   }
   if (!shown && start) {
     setStart(null);
@@ -74,7 +78,7 @@ export function Tour() {
 
   //Progress, read from the town itself
   const city = session.city;
-  const added = city.npcs.filter((npc) => !start.npcs.has(npc));
+  const added = city.npcs.filter((npc) => !start.npcs.has(spot(npc)));
   const speaking = added.find((npc) => npc.dialogue.trim() && !defaults.includes(npc.dialogue.trim()) && npc.dialogue.trim() !== `Welcome to ${city.name}!`);
   const friend = speaking ?? added[0];
   const painted = city.layers.ground.filter((value, i) => value !== start.ground[i]).length;
@@ -143,18 +147,19 @@ export function Tour() {
   const ready = (index: number) => index < 3 || (index === 3 ? added.length > 0 : Boolean(speaking));
 
   return (
+    // Top left of the map, beside the name field and the side panel the steps point to (the map controls and the game's
+    // dialogue box keep the bottom); same violet surfaces and lines as the editor, with the site's chunky pixel frame
     <section
       aria-label="Getting started"
-      className="absolute bottom-3 left-3 z-20 w-[min(20rem,calc(100%-1.5rem))] border-4 border-[#0b0616] bg-[#1d1038] text-white shadow-[inset_0_4px_0_#3f2c74,6px_6px_0_#0b0616]"
+      className="absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[min(20rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain border-4 border-[#0b0616] bg-popover text-foreground shadow-[inset_0_4px_0_var(--color-input),6px_6px_0_#0b0616]"
     >
-      <div className="h-1.5 bg-[#f06aa6]" aria-hidden="true" />
+      <div className="h-1.5 bg-ring" aria-hidden="true" />
       <header className="flex items-center gap-3 px-3 pt-3">
         {/* The dream potion (its black background melts into the panel) */}
         <img src="/site/potion.avif" alt="" width={56} height={63} className="pixelated float h-16 w-auto shrink-0 mix-blend-screen" />
         <div className="min-w-0 flex-1">
-          <p className="font-pixel text-[10px] uppercase tracking-wide text-[#f06aa6]">Trainer guide</p>
           <b className="block font-pixel text-[14px] leading-snug font-normal">{current < 0 ? "You made a game!" : "Your first game"}</b>
-          <span className="font-game text-[12px] text-[#9b8cc9]">
+          <span className="font-game text-[13px] tabular-nums text-subtle-fg">
             {count} of {steps.length} done
           </span>
         </div>
@@ -163,35 +168,39 @@ export function Tour() {
             aria-label={small ? "Show the steps" : "Hide the steps"}
             title={small ? "Show the steps" : "Hide the steps"}
             onClick={() => setSmall(!small)}
-            className="stepped grid size-7 place-items-center bg-[#0b0616]/60 font-pixel text-[12px] text-[#c9b8f5] hover:text-white"
+            className="stepped grid size-7 place-items-center bg-[#0b0616]/60 text-muted-foreground hover:text-foreground"
           >
-            {small ? "+" : "−"}
+            {small ? <Plus size={14} weight="bold" /> : <Minus size={14} weight="bold" />}
           </button>
           <button
             aria-label="Close the guide"
             title="Close the guide"
             onClick={() => close(current < 0 ? "done" : "skipped")}
-            className="stepped grid size-7 place-items-center bg-[#0b0616]/60 font-pixel text-[12px] text-[#c9b8f5] hover:text-white"
+            className="stepped grid size-7 place-items-center bg-[#0b0616]/60 text-muted-foreground hover:text-foreground"
           >
-            ✕
+            <X size={14} weight="bold" />
           </button>
         </div>
       </header>
       {/* One block per step, filled pink when done */}
       <div className="mx-3 mt-3 grid grid-cols-5 gap-1" aria-hidden="true">
         {steps.map(({ title, done }) => (
-          <span key={title} className={cn("h-2", done ? "bg-[#f06aa6]" : "bg-[#0b0616]")} />
+          <span key={title} className={cn("h-2", done ? "bg-ring" : "bg-[#0b0616]")} />
         ))}
       </div>
       {small ? (
         <div className="h-3" />
       ) : current < 0 ? (
         <div className="grid gap-3 p-3">
-          <p className="font-game text-[14px] leading-relaxed text-[#c9b8f5]">
+          {/* The success moment: a GBA text box pops in once (still under reduced motion) */}
+          <p role="status" className="tour-done font-pixel text-[13px] uppercase">
+            All done!
+          </p>
+          <p className="font-game text-[14px] leading-relaxed text-muted-foreground">
             Someone in your town now talks to visitors. Share it with a friend, or keep building: add a house, a trainer, or a story.
           </p>
           <div className="flex gap-2">
-            <button onClick={() => (close("done"), share())} className={cn(action, "flex-1 bg-[#f06aa6] text-[#2a0a1e]")}>
+            <button onClick={() => (close("done"), share())} className={cn(action, "flex-1 bg-ring text-[#2a0a1e]")}>
               Share it
             </button>
             <button onClick={async () => (close("done"), await build())} className={cn(action, "flex-1 bg-[#b9a6ff] text-[#1c1240]")}>
@@ -202,7 +211,7 @@ export function Tour() {
       ) : (
         <ol className="grid gap-1 p-3">
           {steps.map((step, index) => (
-            <li key={step.title} className={cn("border-l-4 px-2.5 py-2", index === current ? "border-[#f06aa6] bg-[#2a1a50]" : "border-transparent")}>
+            <li key={step.title} className={cn("border-l-4 px-2.5 py-2", index === current ? "border-ring bg-muted" : "border-transparent")}>
               <div className="flex items-center gap-2.5">
                 {/* A Poké Ball for each step: caught when done, wobbling for the one to do now */}
                 <img
@@ -212,15 +221,17 @@ export function Tour() {
                   height={16}
                   className={cn("pixelated size-5 shrink-0", !step.done && index !== current && "opacity-30 grayscale", index === current && "tour-wobble")}
                 />
-                <span className={cn("font-game text-[14px]", step.done ? "text-[#9b8cc9] line-through" : index === current ? "text-white" : "text-[#9b8cc9]")}>
+                <span
+                  className={cn("font-game text-[14px]", step.done ? "text-subtle-fg line-through" : index === current ? "text-foreground" : "text-subtle-fg")}
+                >
                   {step.title}
                 </span>
               </div>
               {index === current ? (
                 <div className="mt-2 flex items-center gap-2 pl-[30px]">
-                  <p className="flex-1 font-game text-[12px] leading-snug text-[#c9b8f5]">{step.hint}</p>
+                  <p className="flex-1 font-game text-[13px] leading-snug text-muted-foreground">{step.hint}</p>
                   {ready(index) ? (
-                    <button onClick={() => void step.show()} className={cn(action, "shrink-0 bg-[#f06aa6] px-2.5 py-1.5 text-[10px] text-[#2a0a1e]")}>
+                    <button onClick={() => void step.show()} className={cn(action, "shrink-0 bg-ring px-2.5 py-1.5 text-[#2a0a1e]")}>
                       Show me
                     </button>
                   ) : null}
@@ -236,4 +247,4 @@ export function Tour() {
 
 /** Chunky pixel button of the guide */
 const action =
-  "border-[3px] border-[#0b0616] px-3 py-2 font-pixel text-[11px] uppercase tracking-wide shadow-[3px_3px_0_#0b0616] transition-[translate,box-shadow] duration-100 ease-[steps(2)] hover:-translate-y-0.5 hover:shadow-[3px_5px_0_#0b0616]";
+  "border-[3px] border-[#0b0616] px-3 py-2 font-pixel text-[11px] uppercase tracking-wide shadow-[3px_3px_0_#0b0616] transition-[translate,box-shadow] duration-100 ease-[steps(2)] hover:-translate-y-0.5 hover:shadow-[3px_5px_0_#0b0616] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";

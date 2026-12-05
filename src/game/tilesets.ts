@@ -19,6 +19,8 @@ type Loaded = Tileset & {
   clear: Set<number>;
   rules?: Rules;
   tops?: Map<number, PIXI.Texture>;
+  /** Images on the GPU the textures are cut from */
+  bases: PIXI.BaseTexture[];
 };
 
 /** Tile values range reserved per custom tileset (built-in RSE tileset uses values below 10000) */
@@ -48,22 +50,83 @@ function image(url: string) {
   });
 }
 
-/** Load (or reload) tilesets of a city */
+/** Tilesets sliced by `prepare` outside of a load (adding a tileset), picked up by the next load, by url and tile size */
+const prepared = new Map<string, Loaded>();
+
+/** Tilesets replaced by the last load, destroyed by the next one (the map was rebuilt since, so nothing draws them anymore) */
+let retired = [] as Loaded[];
+
+/** Number of the latest load (an older load that ends after it is dropped) */
+let generation = 0;
+
+/** What a sliced tileset depends on */
+function sliceKey({ url, tile }: Tileset) {
+  return `${tile}:${url}`;
+}
+
+/** Free a sliced tileset from the caches and the GPU */
+function dispose(tileset: Loaded) {
+  if (tileset.bases.every((base) => base.destroyed)) {
+    return;
+  }
+  (tileset.textures as PIXI.Texture[]).forEach((texture) => texture.destroy());
+  tileset.tops?.forEach((texture) => texture.destroy());
+  tileset.bases.forEach((base) => base.destroy());
+}
+
+/** Load (or reload) tilesets of a city (tilesets that didn't change keep their textures) */
 export async function load(tilesets: Tileset[] = []) {
-  custom.clear();
+  const token = ++generation;
+  const reusable = new Map([...custom.values(), ...prepared.values()].map((tileset) => [sliceKey(tileset), tileset]));
+  const next = new Map<number, Loaded>();
+  const fresh = [] as Loaded[];
   await Promise.all(
     tilesets.map(async (tileset, index) => {
       try {
-        custom.set(index, await prepare(tileset));
+        const reused = reusable.get(sliceKey(tileset));
+        if (reused) {
+          next.set(index, { ...reused, id: tileset.id, name: tileset.name });
+          return;
+        }
+        const sliced = await slice(tileset);
+        fresh.push(sliced);
+        next.set(index, sliced);
       } catch (error) {
         console.warn(error);
       }
     }),
   );
+  //A newer load started meanwhile: it wins, drop what this one made
+  if (token !== generation) {
+    fresh.forEach(dispose);
+    return;
+  }
+  retired.forEach(dispose);
+  const kept = new Set([...next.values()].flatMap(({ bases }) => bases));
+  retired = [...custom.values(), ...prepared.values()].filter(({ bases }) => !bases.some((base) => kept.has(base)));
+  prepared.clear();
+  custom.clear();
+  next.forEach((tileset, index) => custom.set(index, tileset));
+}
+
+/** Slice a tileset image into textures and a 16px palette (kept for the next load, reused when already sliced) */
+export async function prepare(tileset: Tileset): Promise<Loaded> {
+  const key = sliceKey(tileset);
+  const existing = prepared.get(key) ?? [...custom.values()].find((loaded) => sliceKey(loaded) === key);
+  if (existing) {
+    return existing;
+  }
+  const sliced = await slice(tileset);
+  if (prepared.has(key)) {
+    dispose(sliced);
+    return prepared.get(key)!;
+  }
+  prepared.set(key, sliced);
+  return sliced;
 }
 
 /** Slice a tileset image into textures and a 16px palette */
-export async function prepare(tileset: Tileset): Promise<Loaded> {
+async function slice(tileset: Tileset): Promise<Loaded> {
   const img = await image(tileset.url);
   const { tile } = tileset;
   const columns = Math.floor(img.width / tile),
@@ -105,9 +168,11 @@ export async function prepare(tileset: Tileset): Promise<Loaded> {
       .catch(() => undefined);
   }
   let tops: Map<number, PIXI.Texture> | undefined;
+  const bases = [base];
   if (rules?.over?.length) {
     try {
       const top = PIXI.BaseTexture.from(await image(tileset.url.replace(/\.png$/, "-top.png")), { scaleMode: PIXI.SCALE_MODES.NEAREST });
+      bases.push(top);
       tops = new Map(
         rules.over.map((frame) => [frame, new PIXI.Texture(top, new PIXI.Rectangle((frame % columns) * tile, Math.floor(frame / columns) * tile, tile, tile))]),
       );
@@ -115,7 +180,7 @@ export async function prepare(tileset: Tileset): Promise<Loaded> {
       console.warn(error);
     }
   }
-  return { ...tileset, columns, rows, textures, palette, empty, clear, rules, tops };
+  return { ...tileset, columns, rows, textures, palette, empty, clear, rules, tops, bases };
 }
 
 /** The part of a tile drawn over people, like the game does for tree tops and roofs (null when it has none) */

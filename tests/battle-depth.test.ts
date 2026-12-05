@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { assets } from "@/game/assets";
+import { sound } from "@/game/audio";
 import { attackOf, Battle, battleWeather, canGet, choose, damage, powerOf } from "@/game/battle";
 import { blank, levelCap, sanitize } from "@/game/data";
 import { holdable, sold } from "@/game/items";
@@ -187,6 +188,42 @@ describe("raids", () => {
       expect(boss.hp).toBe(normal * 5 - 50);
       battle.hurt("city:3", 99999);
       expect(boss.hp).toBe(0);
+    });
+  });
+});
+
+describe("ending a battle from outside", () => {
+  test('takes the battle screen down at once, and start() settles with "run"', async () => {
+    vi.spyOn(sound, "music").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const stand = { name: "Tester", party: [create(treecko, 20)], box: [], items: {}, money: 0, seen: [], caught: [] } as unknown as Trainer;
+      await trainer.sandbox(stand, async () => {
+        const battle = new Battle({ wild: create(geodude, 5), rules: {} });
+        const started = battle.start();
+        expect(Battle.active).toBe(battle);
+        battle.end();
+        expect(Battle.active).toBeNull();
+        await vi.advanceTimersByTimeAsync(2000);
+        await expect(started).resolves.toBe("run");
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a battle that breaks", () => {
+  test("still takes the battle screen down", async () => {
+    vi.spyOn(sound, "music").mockImplementationOnce(() => {
+      throw new Error("broken");
+    });
+    const stand = { name: "Tester", party: [create(treecko, 20)], box: [], items: {}, money: 0, seen: [], caught: [] } as unknown as Trainer;
+    await trainer.sandbox(stand, async () => {
+      const battle = new Battle({ wild: create(geodude, 5), rules: {} });
+      vi.spyOn(sound, "music").mockImplementation(() => {});
+      await expect(battle.start()).rejects.toThrow("broken");
+      expect(Battle.active).toBeNull();
     });
   });
 });

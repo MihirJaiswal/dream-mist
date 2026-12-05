@@ -573,7 +573,13 @@ export class Session {
 
   /** Bring trainer progress in line with the account after signing in */
   async synchronize() {
-    const remote = (await cloud.trainer.get().catch(() => null)) as Trainer | null;
+    let remote: Trainer | null;
+    try {
+      remote = (await cloud.trainer.get()) as Trainer | null;
+    } catch {
+      //Couldn't read the account's progress: keep this browser's without overwriting the account's
+      return;
+    }
     if (remote?.name) {
       trainer.profile = upgrade(remote);
       trainer.save();
@@ -957,10 +963,10 @@ export class Session {
             Object.assign(target, Object.fromEntries(Object.entries({ npcs, spawn, doors, triggers }).filter(([, value]) => value !== undefined)));
           }
           if (interiors) {
-            const current = this.area === this.city ? "" : this.area.id;
+            const current = this.#mapId();
             this.city.interiors = interiors.map((raw) => sanitize(raw, this.city));
             if (current) {
-              this.openArea(area(this.city, current) ? current : "");
+              this.#reloadArea(current);
             }
           }
           if ("tilesets" in patch || "sprites" in patch) {
@@ -974,8 +980,12 @@ export class Session {
           this.changed();
           this.notify();
         },
-        city: async (city) => {
-          const current = this.area === this.city ? "" : this.area.id;
+        city: async (city, _, reply) => {
+          //Answer to this builder's hello (joining or reconnecting): catch up without starting over
+          if (reply) {
+            return this.#catchUp(sanitize(city));
+          }
+          const current = this.#mapId();
           await this.open(sanitize(city), { online: this.online, keepRoom: true, mode: this.mode });
           if (current && area(this.city, current)) {
             this.openArea(current);
@@ -1013,7 +1023,7 @@ export class Session {
       },
     });
     this.editor.onedit = (changes) => this.room?.edit(changes.map(([grid, index, value]) => [grid, index, value, this.#mapId()]));
-    this.editor.onmeta = (patch) => this.room?.meta({ ...patch, map: this.#mapId() });
+    this.editor.onmeta = (patch) => this.room?.meta({ map: this.#mapId(), ...patch });
     this.editor.oncursor = (x, y) => this.room?.cursor(x, y);
     ui.toast(`Joined ${this.city.name}: build together!`, "success");
     this.notify();
@@ -1021,6 +1031,54 @@ export class Session {
 
   #mapId() {
     return this.area === this.city ? "" : this.area.id;
+  }
+
+  /** Take the room's copy of the city in place, keeping history, camera and where the player stands */
+  async #catchUp(city: City) {
+    const current = this.#mapId();
+    const target = this.city as unknown as Record<string, unknown>;
+    for (const key of Object.keys(target)) {
+      if (!(key in city)) {
+        delete target[key];
+      }
+    }
+    Object.assign(this.city, city);
+    //Interiors share the zones, story and uploads of the city they belong to
+    this.city.interiors = city.interiors.map((raw) => sanitize(raw, this.city));
+    await loadTilesets(this.city.tilesets);
+    await loadSprites(this.city.sprites);
+    sound.custom = this.city.music ?? {};
+    this.map.root = this.city;
+    this.#reloadArea(current);
+    library.save(this.city);
+    this.notify();
+  }
+
+  /** Reload the current map after its data was replaced by the room, without restarting Play at the spawn or forgetting history */
+  #reloadArea(id: string) {
+    const map = area(this.city, id) ?? this.city;
+    const place = this.play?.place ?? null;
+    const resized = map.width !== this.area.width || map.height !== this.area.height;
+    if (this.play) {
+      this.play.stop(true);
+      this.play = null;
+      this.area = map;
+      this.map.load(map);
+      this.#play(place && map === area(this.city, id) && this.map.inside(place) ? place : null);
+    } else if (this.mode === "edit" && !this.#starting) {
+      this.editor.stop();
+      this.area = map;
+      this.map.load(map);
+      this.editor.start(map, this.city);
+      if (resized || map !== area(this.city, id)) {
+        this.editor.reset(map, this.city);
+      }
+    } else {
+      this.area = map;
+      this.map.load(map);
+    }
+    this.#scene();
+    this.notify();
   }
 
   /** Invite friends: save the city online and open its room */

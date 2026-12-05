@@ -48,13 +48,13 @@ export function randomNature(random = Math.random): Nature {
 
 /** Multiplier a nature gives a stat (1.1, 0.9 or 1) */
 export function natureMultiplier(nature: string | undefined, index: number) {
-  const [up, down] = natures[nature as Nature] ?? [0, 0];
+  const [up, down] = nature && Object.hasOwn(natures, nature) ? natures[nature as Nature] : [0, 0];
   return up === down ? 1 : index === up ? 1.1 : index === down ? 0.9 : 1;
 }
 
 /** "Adamant (+Attack, −Sp. Atk)" or "Hardy" */
 export function natureLabel(nature: string | undefined) {
-  if (!nature || !(nature in natures)) {
+  if (!nature || !Object.hasOwn(natures, nature)) {
     return "";
   }
   const [up, down] = natures[nature as Nature];

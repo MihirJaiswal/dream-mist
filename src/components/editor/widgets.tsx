@@ -1,11 +1,12 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { keyLabel } from "@/components/editor/keys";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { X } from "@phosphor-icons/react";
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Local draft of a value, reset whenever the value changes from outside (undo, another builder, another selection) */
 export function useDraft<T>(value: T) {
@@ -16,6 +17,36 @@ export function useDraft<T>(value: T) {
     setDraft(value);
   }
   return [draft, setDraft] as const;
+}
+
+/**
+ * Wraps a draft's commit so an edit still pending when the field unmounts (another selection was picked) lands on what it
+ * was made for, using the commit from the field's last render. Commits at most once per edit, and never after unmounting
+ */
+export function useCommit(pending: boolean, commit: () => void) {
+  const latest = useRef({ pending, commit, live: true });
+  useLayoutEffect(() => {
+    latest.current.pending = pending;
+    latest.current.commit = commit;
+  });
+  useEffect(() => {
+    const state = latest.current;
+    state.live = true;
+    return () => {
+      if (state.live && state.pending) {
+        state.pending = false;
+        state.commit();
+      }
+      state.live = false;
+    };
+  }, []);
+  return () => {
+    const state = latest.current;
+    if (state.live) {
+      state.pending = false;
+      commit();
+    }
+  };
 }
 
 /** Shows a canvas or image element made by the engine (tile thumbnails, sprite previews) */
@@ -74,13 +105,13 @@ export function NumberInput({
   ...props
 }: { value: number; min?: number; max?: number; onCommit: (value: number) => void } & Omit<ComponentProps<"input">, "value" | "onChange">) {
   const [text, setText] = useDraft(`${value}`);
-  const commit = () => {
+  const commit = useCommit(text !== `${value}`, () => {
     const next = Math.max(min, Math.min(max, Number(text) || min));
     setText(`${next}`);
     if (next !== value) {
       onCommit(next);
     }
-  };
+  });
   return (
     <Input
       type="number"
@@ -104,13 +135,13 @@ export function TextInput({
   ...props
 }: { value: string; onCommit: (value: string) => void } & Omit<ComponentProps<"input">, "value" | "onChange">) {
   const [text, setText] = useDraft(value);
-  const commit = () => text !== value && onCommit(text);
+  const commit = useCommit(text !== value, () => text !== value && onCommit(text));
   return (
     <Input value={text} onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={(event) => event.key === "Enter" && commit()} {...props} />
   );
 }
 
-/** Icon button with a tooltip (label, optional description and shortcut) */
+/** Icon button with a tooltip (label, optional description and shortcut, written the Mac way and shown for the platform) */
 export function Tip({
   label,
   description,
@@ -131,9 +162,11 @@ export function Tip({
         <div className="flex items-center gap-2">
           <span className="font-medium">{label}</span>
           {/* `!`: the global kbd style (outside Tailwind's layers) is grey for dark backgrounds, and this tooltip is light */}
-          {shortcut ? <kbd className="rounded border-background/30! px-1 font-mono text-[10px] font-semibold text-background!">{shortcut}</kbd> : null}
+          {shortcut ? (
+            <kbd className="ml-auto rounded border-background/30! px-1 font-mono text-[11px] font-semibold text-background!">{keyLabel(shortcut)}</kbd>
+          ) : null}
         </div>
-        {description ? <p className="mt-0.5 text-[11px] opacity-75">{description}</p> : null}
+        {description ? <p className="mt-0.5 text-xs text-background/80">{description}</p> : null}
       </TooltipContent>
     </Tooltip>
   );
@@ -144,8 +177,8 @@ export function Pane({ title, hint, action, children }: { title: string; hint?: 
   return (
     <section className="min-w-0 border-b border-border px-3 py-3">
       <header className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="font-pixel text-[10px] uppercase tracking-wider text-muted-foreground">{title}</h3>
-        {hint ? <span className="truncate text-[11px] text-subtle-fg">{hint}</span> : null}
+        <h3 className="font-pixel text-[11px] uppercase tracking-wider text-muted-foreground">{title}</h3>
+        {hint ? <span className="truncate text-xs text-subtle-fg">{hint}</span> : null}
         {action}
       </header>
       {children}
@@ -153,7 +186,7 @@ export function Pane({ title, hint, action, children }: { title: string; hint?: 
   );
 }
 
-/** A picker item (upload, favorite) with a small remove button that shows on hover */
+/** A picker item (upload, favorite) with a small remove button that shows on hover or keyboard focus (its hit area is 24px, 32px on touch) */
 export function Removable({ label, onRemove, children }: { label: string; onRemove: () => void; children: ReactNode }) {
   return (
     <div className="group relative">
@@ -162,7 +195,7 @@ export function Removable({ label, onRemove, children }: { label: string; onRemo
         aria-label={label}
         title={label}
         onClick={onRemove}
-        className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-5 pointer-coarse:opacity-100"
+        className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-muted-foreground opacity-0 transition-opacity before:absolute before:-inset-1 before:content-[''] hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:size-5 pointer-coarse:opacity-100 pointer-coarse:before:-inset-1.5"
       >
         <X size={9} weight="bold" />
       </button>

@@ -638,7 +638,7 @@ function BattleBackground({ update }: { update: () => void }) {
             title={label}
             onClick={() => (session.setBattle({ scene: key }), update())}
             className={cn(
-              "grid gap-0.5 rounded-md border p-1 text-[10px] text-muted-foreground hover:border-ring",
+              "grid gap-0.5 rounded-md border p-1 text-[11px] text-muted-foreground hover:border-ring",
               own && sceneOf(own.image) === key ? "border-select text-foreground" : "border-border",
             )}
           >
@@ -1042,7 +1042,7 @@ function EmeraldTilesets({ close }: { close: () => void }) {
                 {entry.kind === "primary" ? "Shared: " : ""}
                 {entry.name.replace(/_/g, " ")}
               </span>
-              <span className="text-[10px] text-subtle-fg">{busy === entry.file ? "Adding…" : `${entry.count} tiles`}</span>
+              <span className="text-[11px] text-subtle-fg">{busy === entry.file ? "Adding…" : `${entry.count} tiles`}</span>
             </button>
           ))}
         </div>
@@ -1063,6 +1063,8 @@ function ImportTileset({ close }: { close: () => void }) {
   const [kind, setKind] = useState<keyof typeof tilesetKinds>("ground");
   const [busy, setBusy] = useState(false);
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
+  //Let the browser free the picked file's preview once it's replaced or the dialog closes
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -1232,7 +1234,7 @@ function Frames({ image, layout }: { image: HTMLImageElement; layout: keyof type
           <canvas
             width={frame.w * zoom}
             height={frame.h * zoom}
-            className="rounded bg-[repeating-conic-gradient(#262626_0_25%,#1c1c1c_0_50%)] bg-[length:8px_8px] [image-rendering:pixelated]"
+            className="rounded bg-[repeating-conic-gradient(#2a1e48_0_25%,#1f1438_0_50%)] bg-[length:8px_8px] [image-rendering:pixelated]"
             ref={(canvas) => {
               const context = canvas?.getContext("2d");
               if (context) {
@@ -1252,6 +1254,8 @@ function Frames({ image, layout }: { image: HTMLImageElement; layout: keyof type
 function ImportSprite({ kind, close }: { kind: "person" | "pokemon"; close: (id?: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
+  //The picked file's address is freed once another is picked or the dialog closes (the preview shows it until then)
+  useEffect(() => () => void (image?.src.startsWith("blob:") && URL.revokeObjectURL(image.src)), [image]);
   const [name, setName] = useState("");
   const [layout, setLayout] = useState<keyof typeof layouts>("dreammist");
   const [busy, setBusy] = useState(false);
@@ -1298,7 +1302,11 @@ function ImportSprite({ kind, close }: { kind: "person" | "pokemon"; close: (id?
             if (!chosen || !allowUpload(chosen, 256 * 1024)) {
               return;
             }
-            const loaded = await loadImage(URL.createObjectURL(chosen));
+            const url = URL.createObjectURL(chosen);
+            const loaded = await loadImage(url).catch((error) => {
+              URL.revokeObjectURL(url);
+              throw error;
+            });
             setFile(chosen);
             setImage(loaded);
             setName((current) => current || chosen.name.replace(/\.\w+$/, "").slice(0, 30));

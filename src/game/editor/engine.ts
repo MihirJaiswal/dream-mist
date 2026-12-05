@@ -33,8 +33,14 @@ import {
 /** Single cell change */
 type Change = { grid: Grid; index: number; before: number; after: number };
 
-/** History entry: cell changes, a snapshot of people, spawn, zones, story and doors, or of the whole town (name, size, interiors, uploads) */
-type Entry = { changes: Change[] } | { snapshot: { before: string; after: string } } | { town: { before: string; after: string } };
+/**
+ * History entry: cell changes and/or a snapshot of people, spawn, zones, story and doors (one step when a change touches both),
+ * or a snapshot of the whole town (name, size, interiors, uploads)
+ */
+type Entry = { changes?: Change[]; snapshot?: { before: string; after: string } } | { town: { before: string; after: string } };
+
+/** Grid name to the layer key it is locked under (behaviors belong to Collision, gates to Story) */
+const lockOf = (grid: Grid) => (grid === "behavior" ? "solid" : grid === "gate" ? "story" : grid);
 
 /** Is a tile value tall grass (a brush that brings wild Pokémon, or an Emerald tile that is tall grass in the game) */
 const tall = (value: number) => value > 0 && (brushes.some(({ zone, tiles }) => zone && tiles.includes(value)) || Boolean(ruleOf(value)?.grass));
@@ -74,9 +80,13 @@ export class EditorEngine {
   #blocking = "";
   #undo = [] as Entry[];
   #redo = [] as Entry[];
-  #stroke = null as null | { changes: Map<string, Change>; start: { x: number; y: number }; last: { x: number; y: number } };
+  /** Cell changes being grouped into one undo step; `before` is the snapshot of people, zones... when the stroke also changes them */
+  #stroke = null as null | { changes: Map<string, Change>; start: { x: number; y: number }; last: { x: number; y: number }; before?: string };
   #snapshot = "";
   #dragging = -1;
+  /** Markers of each person and event area (moved in place while dragging instead of rebuilding them all) */
+  #npcMarkers = [] as PIXI.DisplayObject[][];
+  #triggerMarkers = [] as PIXI.DisplayObject[][];
   #recent = storage.get<Stamp[]>("recent", []);
   #favorites = storage.get<(Stamp & { name: string })[]>("favorites", []);
   #sheet = -1;
@@ -276,6 +286,14 @@ export class EditorEngine {
 
   /** Activate the editor on a map */
   start(city: City, world = city) {
+    //Selections belong to the map they were made on
+    const area = this.#area;
+    if (city !== this.#city) {
+      this.#forget();
+      this.#selected = this.#door = -1;
+    } else if (area && (area.x + area.w > city.width || area.y + area.h > city.height)) {
+      this.#forget();
+    }
     this.#city = city;
     this.#world = world;
     this.#map.containers.overlay.addChild(this.#ghost);
@@ -292,6 +310,14 @@ export class EditorEngine {
 
   /** Deactivate the editor (play mode) */
   stop() {
+    //Finish what the pointer was doing (a drag let go of once the editor is off would never end)
+    if (this.#stroke) {
+      this.#commit();
+    }
+    this.#endDrag();
+    if (this.#framing) {
+      this.#endFraming();
+    }
     this.#map.onpointer = null;
     this.#map.onleave = null;
     this.#hovered = null;
@@ -315,6 +341,17 @@ export class EditorEngine {
     this.#notify();
   }
 
+  /** Forget the selected area and event, and drags in progress (they belong to the map that was open; the clipboard stays) */
+  #forget() {
+    this.#area = null;
+    this.#from = null;
+    this.#pasting = false;
+    this.#trigger = -1;
+    this.#framing = null;
+    this.#dragging = -1;
+    this.#drawMarquee();
+  }
+
   /** Forget history (after loading or resizing a city) */
   reset(city = this.#city, world = this.#world ?? city) {
     this.#city = city;
@@ -322,6 +359,7 @@ export class EditorEngine {
     this.#door = -1;
     this.#undo.length = this.#redo.length = 0;
     this.#selected = -1;
+    this.#forget();
     if (this.#map.onpointer) {
       this.#markersRefresh();
     }
@@ -332,6 +370,12 @@ export class EditorEngine {
   refresh() {
     if (this.#selected >= this.#city.npcs.length) {
       this.#selected = -1;
+    }
+    if (this.#trigger >= this.#city.triggers.length) {
+      this.#trigger = -1;
+    }
+    if (this.#door >= this.#city.doors.length) {
+      this.#door = -1;
     }
     this.#markersRefresh();
     this.#map.drawZones();
@@ -770,6 +814,10 @@ export class EditorEngine {
   #grassZone() {
     let index = this.#city.zones.findIndex(({ name }) => /grass/i.test(name));
     if (index < 0) {
+      //Undoing the stroke removes the zone too
+      if (this.#stroke && this.#stroke.before === undefined) {
+        this.#stroke.before = this.#state();
+      }
       this.#city.zones.push({
         name: "Tall grass",
         rate: 0.12,
@@ -845,14 +893,32 @@ export class EditorEngine {
     }
   }
 
-  /** Group several cell changes into one undo step */
+  /** Group several cell changes into one undo step (inside a stroke or `mutate`, they join that step) */
   #batch(fn: () => void) {
+    if (this.#stroke) {
+      return fn();
+    }
     this.#stroke = { changes: new Map(), start: { x: 0, y: 0 }, last: { x: 0, y: 0 } };
     fn();
-    const changes = [...this.#stroke.changes.values()];
+    this.#commit();
+  }
+
+  /** End the current stroke and remember its cell changes, with the change to people, zones... it made, as one undo step */
+  #commit() {
+    const { changes, before } = this.#stroke!;
     this.#stroke = null;
-    if (changes.length) {
-      this.#push({ changes });
+    const entry: Entry = {};
+    if (changes.size) {
+      entry.changes = [...changes.values()];
+    }
+    if (before !== undefined) {
+      const after = this.#state();
+      if (after !== before) {
+        entry.snapshot = { before, after };
+      }
+    }
+    if (entry.changes || entry.snapshot) {
+      this.#push(entry);
     }
   }
 
@@ -952,11 +1018,7 @@ export class EditorEngine {
           }
         }
       }
-      const changes = [...this.#stroke.changes.values()];
-      this.#stroke = null;
-      if (changes.length) {
-        this.#push({ changes });
-      }
+      this.#commit();
     }
   }
 
@@ -1166,7 +1228,7 @@ export class EditorEngine {
     const { x, y, w, h } = this.#area;
     this.#batch(() => {
       for (const grid of grids) {
-        if (this.#locked.has(grid)) {
+        if (this.#locked.has(lockOf(grid))) {
           continue;
         }
         for (let j = 0; j < h; j++) {
@@ -1207,7 +1269,7 @@ export class EditorEngine {
   /** Write copied layers at a position (inside a batch) */
   #write(clip: Clip, x: number, y: number) {
     for (const grid of grids) {
-      if (this.#locked.has(grid)) {
+      if (this.#locked.has(lockOf(grid))) {
         continue;
       }
       clip.grids[grid].forEach((value, i) => {
@@ -1266,7 +1328,7 @@ export class EditorEngine {
     const clip = this.#grab(this.#area);
     this.#batch(() => {
       for (const grid of grids) {
-        if (!this.#locked.has(grid)) {
+        if (!this.#locked.has(lockOf(grid))) {
           for (let j = 0; j < h; j++) {
             for (let i = 0; i < w; i++) {
               this.#set(grid, x + i, y + j, 0);
@@ -1329,23 +1391,27 @@ export class EditorEngine {
   newInterior() {
     const floor = terrains.find(({ id }) => id === "stone")!.tiles[4];
     const count = this.#world.interiors.filter(({ name }) => name.startsWith("Room")).length;
-    const map = interior(this.#world, { name: count ? `Room ${count + 1}` : "Room", width: 14, height: 10, floor });
-    const mid = Math.floor(map.width / 2);
-    map.doors.push({ x: mid, y: map.height - 1, to: "", tx: -1, ty: -1 });
-    map.solid[(map.height - 1) * map.width + mid] = 0;
-    map.layers.ground[(map.height - 1) * map.width + mid] = floor;
+    let map = null as null | City;
+    this.#town(() => {
+      map = interior(this.#world, { name: count ? `Room ${count + 1}` : "Room", width: 14, height: 10, floor });
+      const mid = Math.floor(map.width / 2);
+      map.doors.push({ x: mid, y: map.height - 1, to: "", tx: -1, ty: -1 });
+      map.solid[(map.height - 1) * map.width + mid] = 0;
+      map.layers.ground[(map.height - 1) * map.width + mid] = floor;
+    });
     this.onmaps?.();
     this.#notify();
-    return map;
+    return map!;
   }
 
   /** Create an interior from one of Emerald's rooms; `sheets` are the indexes of its two tilesets among the city's tilesets */
   addRoom(room: Interior, sheets: { primary: number; secondary: number }) {
     const count = this.#world.interiors.filter(({ name }) => name.startsWith(room.label)).length;
-    const map = buildRoom(this.#world, room, sheets, count ? `${room.label} ${count + 1}` : room.label);
+    let map = null as null | City;
+    this.#town(() => (map = buildRoom(this.#world, room, sheets, count ? `${room.label} ${count + 1}` : room.label)));
     this.onmaps?.();
     this.#notify();
-    return map;
+    return map!;
   }
 
   /** Create a route or another town next to the open outdoor map (or the outside map), joined at their edges */
@@ -1512,12 +1578,13 @@ export class EditorEngine {
   /** Delete an encounter zone (painted tiles of later zones shift down) */
   deleteZone(index: number) {
     const zones = this.#city.zones;
-    this.mutate(() => zones.splice(index, 1));
-    this.#batch(() =>
+    //One undo step puts back both the zone and the tiles painted with it
+    this.mutate(() => {
+      zones.splice(index, 1);
       this.#city.zone.forEach(
         (value, i) => value >= index + 1 && this.#set("zone", i % this.#city.width, Math.floor(i / this.#city.width), value === index + 1 ? 0 : value - 1),
-      ),
-    );
+      );
+    });
     this.#zone = Math.max(1, Math.min(this.#zone, zones.length));
     this.#map.drawZones();
     this.#notify();
@@ -1577,48 +1644,92 @@ export class EditorEngine {
     return id;
   }
 
-  /** Delete a side quest and its steps (their gates open and people stop using them) */
+  /** Delete a side quest and its steps (their gates open and people stop using them), as one undo step */
   deleteQuest(id: string) {
-    for (const step of this.#city.story.filter((step) => step.quest === id)) {
-      this.deleteStep(step.id);
-    }
-    this.mutate(() =>
-      this.#city.quests.splice(
-        this.#city.quests.findIndex((quest) => quest.id === id),
-        1,
-      ),
-    );
-  }
-
-  /** Delete a step: its gates open and people stop using it */
-  deleteStep(id: string) {
-    const story = this.#city.story;
-    const step = story.find((step) => step.id === id);
-    if (!step) {
+    const index = this.#city.quests.findIndex((quest) => quest.id === id);
+    const steps = this.#city.story.filter((step) => step.quest === id);
+    if (index < 0 && !steps.length) {
       return;
     }
-    this.mutate(() => {
-      story.splice(story.indexOf(step), 1);
-      //Quests starting after it start right away
-      for (const quest of this.#city.quests) {
-        if (quest.after === step.id) {
-          delete quest.after;
-        }
+    this.#storyWide(() => {
+      const changed = steps.map((step) => this.#removeStep(step)).flat();
+      if (index >= 0) {
+        this.#city.quests.splice(index, 1);
       }
+      return changed;
     });
+  }
+
+  /** Delete a step: its gates open and people stop using it (on every map, as one undo step) */
+  deleteStep(id: string) {
+    const step = this.#city.story.find((step) => step.id === id);
+    if (step) {
+      this.#storyWide(() => this.#removeStep(step));
+    }
+  }
+
+  /**
+   * Run a story change reaching every map (gates and people's story settings) as one undo step of the whole town,
+   * and send it to the live room: the open map's cells and people as usual, other maps with the interiors
+   * (`fn` returns the maps it changed)
+   */
+  #storyWide(fn: () => City[]) {
+    let changed = [] as City[];
+    this.#town(() => (changed = fn()));
+    const others = new Set(changed.filter((map) => map !== this.#city));
+    if ([...others].some((map) => map !== this.#world)) {
+      this.onmaps?.();
+    }
+    if (others.has(this.#world)) {
+      //The outside map's gates are shared like other town-wide settings; its people (whose story references changed) go to the outside map
+      this.onmeta?.({ gate: this.#world.gate });
+      this.onmeta?.({ npcs: this.#world.npcs, map: "" } as Partial<City> & { map: string });
+    }
+    this.#emitMeta();
+    this.#onchange();
+    this.#markersRefresh();
+    this.#map.drawGates();
+    this.#map.drawBlockers();
+    this.#notify();
+  }
+
+  /** Remove a step, open its gates and make people forget it (no undo step of its own); returns the maps whose gates or people changed */
+  #removeStep(step: Step) {
+    const story = this.#city.story;
+    story.splice(story.indexOf(step), 1);
+    //Quests starting after it start right away
+    for (const quest of this.#city.quests) {
+      if (quest.after === step.id) {
+        delete quest.after;
+      }
+    }
+    const changed = [] as City[];
     for (const map of [this.#world, ...this.#world.interiors]) {
-      map.gate.forEach((value, index) => value === step.n && (map === this.#city ? this.#apply("gate", index, 0) : (map.gate[index] = 0)));
+      let touched = false;
+      map.gate.forEach((value, index) => {
+        if (value === step.n) {
+          touched = true;
+          //The open map's gates go through the usual path (redrawn and sent to the live room)
+          if (map === this.#city) {
+            this.#apply("gate", index, 0);
+          } else {
+            map.gate[index] = 0;
+          }
+        }
+      });
       for (const npc of map.npcs) {
         for (const key of ["after", "until", "requires", "completes"] as const) {
           if (npc.story?.[key] === step.id) {
             delete npc.story[key];
+            touched = true;
           }
         }
       }
+      if (touched) {
+        changed.push(map);
+      }
     }
-    this.#emitMeta();
-    this.#map.drawGates();
-    this.#notify();
+    return changed;
   }
 
   /** People of the whole city using a step in a story setting */
@@ -1817,6 +1928,10 @@ export class EditorEngine {
       return this.#framingTrigger(type, tile);
     }
     const { x, y } = tile;
+    //Letting go off the map still drops the person being dragged
+    if (type === "up") {
+      return this.#endDrag();
+    }
     if (!this.#map.inside(tile)) {
       return;
     }
@@ -1835,10 +1950,9 @@ export class EditorEngine {
         this.#door = at;
       } else {
         //Doors inside lead outside by default, doors outside need a destination
-        this.mutate(() => this.#city.doors.push({ x, y, to: this.mapId ? "" : "?", tx: -1, ty: -1 }));
+        //Doors must be walkable (house fronts block movement by default), undone with the door
+        this.mutate(() => (this.#city.doors.push({ x, y, to: this.mapId ? "" : "?", tx: -1, ty: -1 }), this.#set("solid", x, y, 0)));
         this.#door = this.#city.doors.length - 1;
-        //Doors must be walkable (house fronts block movement by default)
-        this.#batch(() => this.#set("solid", x, y, 0));
       }
       this.#markersRefresh();
       this.#notify();
@@ -1855,33 +1969,59 @@ export class EditorEngine {
           const npc = { x, y, sprite: "", dir: "down", name: "", dialogue: "", role: "talk", wander: false } as Npc;
           convert(npc, this.#adding, this.#city.name);
           this.#city.npcs.push(npc);
+          //Signs get a sign post when nothing stands there yet (undone with the sign)
+          if (this.#adding === "sign" && !this.#city.layers.decor[y * this.#city.width + x]) {
+            this.#set("decor", x, y, 206);
+            this.#set("solid", x, y, 1);
+          }
         });
-        //Signs get a sign post when nothing stands there yet
-        if (this.#adding === "sign" && !this.#city.layers.decor[y * this.#city.width + x]) {
-          this.#batch(() => (this.#set("decor", x, y, 206), this.#set("solid", x, y, 1)));
-        }
         this.#selected = this.#city.npcs.length - 1;
       }
       this.#markersRefresh();
       this.#notify();
     } else if (type === "move" && this.#dragging >= 0 && at < 0) {
       const dragged = this.#city.npcs[this.#dragging];
-      //Their path moves with them
-      dragged.path?.points.forEach((point) => ((point.x += x - dragged.x), (point.y += y - dragged.y)));
-      Object.assign(dragged, { x, y });
-      this.#markersRefresh();
-    } else if (type === "up" && this.#dragging >= 0) {
-      this.#dragging = -1;
-      const after = JSON.stringify(this.#city.npcs);
-      if (after !== this.#snapshot) {
-        this.#push({
-          snapshot: {
-            before: JSON.stringify({ npcs: JSON.parse(this.#snapshot), spawn: this.#city.spawn }),
-            after: JSON.stringify({ npcs: this.#city.npcs, spawn: this.#city.spawn }),
-          },
-        });
+      if (!dragged) {
+        this.#dragging = -1;
+        return;
       }
-      this.#notify();
+      const [dx, dy] = [x - dragged.x, y - dragged.y];
+      //Their path moves with them
+      dragged.path?.points.forEach((point) => ((point.x += dx), (point.y += dy)));
+      Object.assign(dragged, { x, y });
+      //Only their markers move while dragging, everything is rebuilt when they're dropped
+      this.#moveMarkers(this.#npcMarkers[this.#dragging], dx, dy);
+      this.#drawRoutes(false);
+    }
+  }
+
+  /** Drop the person being dragged and remember the move */
+  #endDrag() {
+    if (this.#dragging < 0) {
+      return;
+    }
+    this.#dragging = -1;
+    const after = JSON.stringify(this.#city.npcs);
+    if (after !== this.#snapshot) {
+      this.#push({
+        snapshot: {
+          before: JSON.stringify({ npcs: JSON.parse(this.#snapshot), spawn: this.#city.spawn }),
+          after: JSON.stringify({ npcs: this.#city.npcs, spawn: this.#city.spawn }),
+        },
+      });
+    }
+    this.#markersRefresh();
+    this.#notify();
+  }
+
+  /** Move markers in place by whole tiles (while dragging) */
+  #moveMarkers(objects: PIXI.DisplayObject[] | undefined, dx: number, dy: number) {
+    for (const object of objects ?? []) {
+      object.position.set(object.x + dx * size, object.y + dy * size);
+      //Keep people drawn in front of what stands behind them (rings and labels stay on top)
+      if (object.zIndex < 9990) {
+        object.zIndex += dy;
+      }
     }
   }
 
@@ -1986,19 +2126,32 @@ export class EditorEngine {
     const trigger = this.#city.triggers[framing.index];
     if (!trigger) {
       this.#framing = null;
-      return;
+      return this.#markersRefresh();
     }
     if (type === "move") {
-      trigger.x = Math.max(0, Math.min(this.#city.width - trigger.w, x - framing.dx));
-      trigger.y = Math.max(0, Math.min(this.#city.height - trigger.h, y - framing.dy));
-      this.#markersRefresh();
+      const [tx, ty] = [
+        Math.max(0, Math.min(this.#city.width - trigger.w, x - framing.dx)),
+        Math.max(0, Math.min(this.#city.height - trigger.h, y - framing.dy)),
+      ];
+      //Only its area moves while dragging, everything is rebuilt when it's dropped
+      this.#moveMarkers(this.#triggerMarkers[framing.index], tx - trigger.x, ty - trigger.y);
+      Object.assign(trigger, { x: tx, y: ty });
       return;
     }
+    this.#endFraming();
+  }
+
+  /** Drop the event area being moved and remember the move */
+  #endFraming() {
+    const framing = this.#framing;
     this.#framing = null;
-    const after = this.#state();
-    if (after !== framing.before) {
-      this.#push({ snapshot: { before: framing.before, after } });
+    if (framing && "before" in framing) {
+      const after = this.#state();
+      if (after !== framing.before) {
+        this.#push({ snapshot: { before: framing.before, after } });
+      }
     }
+    this.#markersRefresh();
     this.#notify();
   }
 
@@ -2038,8 +2191,8 @@ export class EditorEngine {
     this.mutate(() => npc.path!.points.push({ x: tile.x, y: tile.y }));
   }
 
-  /** Draw the paths of people on this map (the selected one stands out) */
-  #drawRoutes() {
+  /** Draw the paths of people on this map (the selected one stands out); `labels` adds the stop numbers of the selected path */
+  #drawRoutes(labels = true) {
     const route = this.#route;
     route.clear();
     if (route.parent !== this.#markers.parent) {
@@ -2076,12 +2229,13 @@ export class EditorEngine {
           .beginFill(active ? 0xf2bf4b : 0xfafafa, active ? 1 : 0.4)
           .drawCircle(cx, cy, active ? 3.5 : 2)
           .endFill();
-        if (active) {
+        if (active && labels) {
           const label = this.#markers.addChild(new PIXI.Text(`${n + 1}`, { fontSize: 8, fontWeight: "bold", fill: 0x171717 }));
           label.anchor.set(0.5);
           label.position.set(cx, cy);
           label.zIndex = 9999;
           label.resolution = 4;
+          (this.#npcMarkers[i] ??= []).push(label);
         }
       });
     });
@@ -2090,13 +2244,26 @@ export class EditorEngine {
   //=================================================================================================
   // History
 
-  /** Apply a snapshot-tracked change (people, spawn, zones, story and doors) as one undo step */
+  /** Apply a snapshot-tracked change (people, spawn, zones, story and doors) as one undo step, with the cells it sets (`#set`) */
   mutate(fn: () => void) {
     const before = this.#state();
-    fn();
-    const after = this.#state();
-    if (before !== after) {
-      this.#push({ snapshot: { before, after } });
+    if (this.#stroke?.before !== undefined) {
+      //Inside another snapshot-tracked change: part of its undo step
+      fn();
+    } else if (this.#stroke) {
+      //Already grouping cell changes (a stroke in progress): keep them apart
+      fn();
+      const after = this.#state();
+      if (before !== after) {
+        this.#push({ snapshot: { before, after } });
+      }
+    } else {
+      this.#stroke = { changes: new Map(), start: { x: 0, y: 0 }, last: { x: 0, y: 0 }, before };
+      try {
+        fn();
+      } finally {
+        this.#commit();
+      }
     }
     this.#markersRefresh();
     this.#map.drawBlockers();
@@ -2152,7 +2319,7 @@ export class EditorEngine {
   }
 
   #push(entry: Entry) {
-    if ("snapshot" in entry) {
+    if (!("town" in entry) && entry.snapshot) {
       this.#emitMeta();
     }
     this.#undo.push(entry);
@@ -2170,11 +2337,10 @@ export class EditorEngine {
       this.onrestore?.(entry.town[direction]);
       return this.#notify();
     }
-    if ("changes" in entry) {
-      for (const change of entry.changes) {
-        this.#apply(change.grid, change.index, change[direction]);
-      }
-    } else {
+    for (const change of entry.changes ?? []) {
+      this.#apply(change.grid, change.index, change[direction]);
+    }
+    if (entry.snapshot) {
       Object.assign(this.#city, JSON.parse(entry.snapshot[direction]));
       this.#emitMeta();
       this.#selected = -1;
@@ -2244,12 +2410,14 @@ export class EditorEngine {
     draw(this.#stamp.w, this.#stamp.tiles);
   }
 
-  /** Rebuild people, door and spawn markers */
+  /** Rebuild people, door and spawn markers (destroying the old ones: their text textures too) */
   #markersRefresh() {
     this.#markers.removeChildren().forEach((child) => child.destroy());
+    this.#npcMarkers = [];
+    this.#triggerMarkers = [];
     this.#drawRoutes();
     const step = this.#city.story.find(({ n }) => n === this.#step);
-    this.#city.npcs.forEach((npc, i) => {
+    const draw = (npc: Npc, i: number) => {
       //Obstacles cleared by field moves: the tree, rock or boulder they look like
       if (npc.role === "obstacle") {
         const tile = this.#markers.addChild(sprite(fields[npc.field ?? "cut"].tile));
@@ -2320,6 +2488,11 @@ export class EditorEngine {
         badge.position.set(npc.x * size + 11, npc.y * size - 8);
         badge.zIndex = 9999;
       }
+    };
+    this.#city.npcs.forEach((npc, i) => {
+      const first = this.#markers.children.length;
+      draw(npc, i);
+      (this.#npcMarkers[i] ??= []).push(...this.#markers.children.slice(first));
     });
     this.#city.doors.forEach((door, i) => {
       const selected = this.#target === "door" && i === this.#door;
@@ -2352,6 +2525,7 @@ export class EditorEngine {
         name.scale.set(0.25);
         name.position.set(trigger.x * size + 2, trigger.y * size + 1);
         name.zIndex = 9999;
+        this.#triggerMarkers[i] = [area, name];
       });
     }
     const { x, y } = this.#city.spawn;

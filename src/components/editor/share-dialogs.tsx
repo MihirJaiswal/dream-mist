@@ -287,7 +287,7 @@ function Room({ close }: { close: () => void }) {
               </span>
               {peer.name}
               {peer.id === room.you.id ? " (you)" : ""}
-              {peer.id === room.you.id && room.host ? <span className="text-[11px] text-subtle-fg">saves the room</span> : null}
+              {peer.id === room.you.id && room.host ? <span className="text-xs text-subtle-fg">saves the room</span> : null}
             </div>
           ))}
         </div>

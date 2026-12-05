@@ -72,7 +72,8 @@ export function StartMenu() {
     setAway(false);
   };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (away) {
+    //Typing in a field is never a menu key
+    if (away || (event.target as HTMLElement)?.closest?.("input, textarea, select, [contenteditable]")) {
       return;
     }
     const key = event.key?.toLowerCase();

@@ -41,40 +41,47 @@ export function CityCard({ city: initial, user, progress }: { city: Card; user?:
     }
   };
   return (
-    <article className="group stepped flex min-w-0 flex-col bg-[#3f2c74] p-[3px] transition-colors hover:bg-[#b9a6ff]">
-      <div className="stepped flex flex-1 flex-col bg-[#1d1038]">
-        <a href={`/g/${city.id}`} className="relative block aspect-[16/10] overflow-hidden bg-[#0d0720]" title={`About ${city.name}`}>
+    <article className="group stepped flex min-w-0 flex-col bg-ridge p-[3px] transition-colors duration-150 ease-[steps(2)] hover:bg-wisteria">
+      <div className="stepped flex flex-1 flex-col bg-plum">
+        <a href={`/g/${city.id}`} className="relative block aspect-[16/10] overflow-hidden bg-abyss" title={`About ${city.name}`}>
           {city.thumb ? (
-            <img src={city.thumb} alt={`Map of ${city.name}`} loading="lazy" className="flyover pixelated h-full w-full object-cover" />
+            <img
+              src={city.thumb}
+              alt={`Map of ${city.name}`}
+              width={480}
+              height={300}
+              loading="lazy"
+              className="flyover pixelated h-full w-full object-cover"
+            />
           ) : (
             <div className="pixelated grid h-full w-full place-items-center bg-[url(/site/loaderbg.png)] bg-cover bg-center">
               <img src="/site/dreammist.png" alt="" width={48} height={48} className="pixelated" />
             </div>
           )}
-          <span className="absolute bottom-2.5 right-2.5 inline-flex h-7 items-center gap-1.5 bg-[#f06aa6] px-3 font-pixel text-[11px] uppercase text-[#2a0a1e] opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="absolute bottom-2.5 right-2.5 inline-flex h-7 items-center gap-1.5 bg-candy px-3 font-pixel text-[11px] uppercase tracking-wide text-candy-ink opacity-0 transition-opacity duration-150 ease-[steps(2)] group-hover:opacity-100">
             <Play weight="fill" size={11} /> Play
           </span>
         </a>
         <div className="flex flex-1 flex-col gap-1.5 p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="truncate font-pixel text-[14px] text-white">
-              <a href={`/g/${city.id}`} className="hover:text-[#f06aa6]">
+              <a href={`/g/${city.id}`} className="hover:text-candy">
                 {city.name}
               </a>
             </h3>
-            {mine ? <Badge className="bg-[#f06aa6] text-[#2a0a1e]">Yours</Badge> : null}
+            {mine ? <Badge className="bg-candy text-candy-ink">Yours</Badge> : null}
           </div>
-          <p className="font-game text-[13px] text-[#8a7bb8]">
+          <p className="font-game text-[13px] text-haze">
             by {city.owner} · {ago(city.publishedAt || city.updated)}
           </p>
-          {city.description ? <p className="line-clamp-2 font-game text-[14px] text-[#c9b8f5]">{city.description}</p> : null}
+          {city.description ? <p className="line-clamp-2 font-game text-[14px] text-lilac">{city.description}</p> : null}
           {city.forkOf ? (
-            <a href={`/g/${city.forkOf.id}`} className="inline-flex items-center gap-1 font-game text-[13px] text-[#8a7bb8] hover:text-white">
+            <a href={`/g/${city.forkOf.id}`} className="inline-flex min-h-6 items-center gap-1 self-start font-game text-[13px] text-haze hover:text-white">
               <GitFork size={12} /> Forked from {city.forkOf.name} by {city.forkOf.owner}
             </a>
           ) : null}
           <div className="flex flex-wrap gap-1">
-            {progress ? <Badge className="bg-[#b9a6ff] text-[#1c1240]">{progress}</Badge> : null}
+            {progress ? <Badge className="bg-wisteria text-wisteria-ink">{progress}</Badge> : null}
             {meta.map((text) => (
               <Badge key={text}>{text}</Badge>
             ))}
@@ -98,18 +105,24 @@ export function CityCard({ city: initial, user, progress }: { city: Card; user?:
                 </span>
               </PixelButton>
             )}
-            <span className="ml-auto flex items-center gap-2.5 font-game text-[13px] text-[#8a7bb8] tabular-nums">
+            <span className="ml-auto flex items-center gap-2.5 font-game text-[13px] text-haze tabular-nums">
               <span className="inline-flex items-center gap-1" title="Plays">
-                <Play size={12} /> {short(city.plays)}
+                <Play size={12} aria-hidden="true" /> {short(city.plays)}
+                <span className="sr-only"> plays</span>
               </span>
               <span className="inline-flex items-center gap-1" title="Forks">
-                <GitFork size={12} /> {short(city.forks)}
+                <GitFork size={12} aria-hidden="true" /> {short(city.forks)}
+                <span className="sr-only"> forks</span>
               </span>
               <button
                 onClick={toggle}
                 aria-pressed={Boolean(city.liked)}
                 title={city.liked ? "Unlike" : "Like"}
-                className={cn("inline-flex items-center gap-1 transition-colors hover:text-[#f06aa6]", city.liked && "text-[#f06aa6]")}
+                aria-label={`Like (${city.likes})`}
+                className={cn(
+                  "-mx-1.5 inline-flex min-h-6 min-w-6 items-center justify-center gap-1 px-1.5 transition-colors duration-150 ease-[steps(2)] hover:text-candy pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+                  city.liked && "text-candy",
+                )}
               >
                 <Heart size={13} weight={city.liked ? "fill" : "regular"} /> {short(city.likes)}
               </button>

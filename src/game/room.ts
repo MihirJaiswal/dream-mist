@@ -13,7 +13,8 @@ export type Peer = { id: string; name: string; color: string; x: number; y: numb
 export type RoomHandlers = {
   edit(changes: Edit[], from: string): void;
   meta(patch: Partial<City> & { map?: string }, from: string): void;
-  city(city: City, from: string): void;
+  /** Whole city: `reply` is true when it answers this builder's hello (bring up to date without starting over) */
+  city(city: City, from: string, reply: boolean): void;
   peers(peers: Map<string, Peer>): void;
   cursor(peer: Peer): void;
   chat(message: { name: string; color: string; text: string; from: string }): void;
@@ -62,7 +63,13 @@ export class Room {
       .on("presence", { event: "sync" }, () => this.#sync())
       .on("broadcast", { event: "edit" }, ({ payload }) => handlers.edit(payload.changes, payload.from))
       .on("broadcast", { event: "meta" }, ({ payload }) => handlers.meta(payload.patch, payload.from))
-      .on("broadcast", { event: "city" }, async ({ payload }) => handlers.city(await decode(payload.code), payload.from))
+      .on("broadcast", { event: "city" }, async ({ payload }) => {
+        //A reply to someone else's hello: this builder already has the city
+        if (payload.to && payload.to !== this.you.id) {
+          return;
+        }
+        handlers.city(await decode(payload.code), payload.from, Boolean(payload.to));
+      })
       .on("broadcast", { event: "cursor" }, ({ payload }) => {
         const peer = this.peers.get(payload.from);
         if (peer) {
@@ -72,10 +79,11 @@ export class Room {
       })
       .on("broadcast", { event: "chat" }, ({ payload }) => handlers.chat(payload))
       .on("broadcast", { event: "raid" }, ({ payload }) => handlers.raid(payload))
-      .on("broadcast", { event: "hello" }, async () => {
+      .on("broadcast", { event: "hello" }, async ({ payload }) => {
         const city = this.host ? handlers.hello() : null;
-        if (city) {
-          this.city(city);
+        if (city && payload.from) {
+          //Only the newcomer needs it (broadcasts can't target one peer, so it's addressed and the others ignore it)
+          this.city(city, payload.from);
         }
       })
       .subscribe(async (status) => {
@@ -149,9 +157,9 @@ export class Room {
     this.#send("meta", { patch });
   }
 
-  /** Send the whole city (resize, import, newcomers), compressed */
-  async city(city: City) {
-    this.#send("city", { code: await encode(city) });
+  /** Send the whole city (resize, import), compressed, or only to the newcomer `to` */
+  async city(city: City, to = "") {
+    this.#send("city", { code: await encode(city), ...(to ? { to } : {}) });
   }
 
   /** Send the cursor position (throttled) */

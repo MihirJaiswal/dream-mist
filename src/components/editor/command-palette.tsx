@@ -2,6 +2,7 @@
 
 import { cities, importTileset, newCity, settings, versionHistory } from "@/components/editor/city-dialogs";
 import { useEditor, useSession } from "@/components/editor/hooks";
+import { keyLabel } from "@/components/editor/keys";
 import { addOutdoor, regionMap } from "@/components/editor/region-map";
 import { publish, share } from "@/components/editor/share-dialogs";
 import { shortcutsSheet } from "@/components/editor/shortcuts";
@@ -45,7 +46,7 @@ import {
   User,
   Warning,
 } from "@phosphor-icons/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 /** Command palette: Cmd+K (Ctrl+K) finds any action, tool, layer, stamp, map, person or problem by typing */
 export function CommandPalette() {
@@ -64,6 +65,16 @@ export function CommandPalette() {
     return () => document.removeEventListener("keydown", keys);
   }, []);
 
+  //Problems are only checked while the palette is open, and again only when the town changes
+  const checking = open && session.ready && !session.visiting;
+  const { city, version } = session;
+  const editorVersion = editor?.version;
+  const found = useMemo(
+    () => (checking ? problems(city, (id) => Boolean(species(id))) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the versions stand in for changes made inside the city
+    [checking, city, version, editorVersion],
+  );
+
   if (!session.ready || !editor) {
     return null;
   }
@@ -76,10 +87,9 @@ export function CommandPalette() {
     <CommandItem key={key} value={`${key} ${label}`} keywords={keywords} onSelect={run(fn)}>
       {icon}
       {label}
-      {shortcut ? <CommandShortcut>{shortcut}</CommandShortcut> : null}
+      {shortcut ? <CommandShortcut>{keyLabel(shortcut)}</CommandShortcut> : null}
     </CommandItem>
   );
-  const found = building ? problems(session.city, (id) => Boolean(species(id))) : [];
   const maps = [{ id: "", name: "Outside" }, ...session.city.interiors.map(({ id, name }) => ({ id, name }))];
 
   return (

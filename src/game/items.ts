@@ -174,7 +174,7 @@ export function bestRod(count: (id: ItemId) => number) {
 
 /** Is a string an item id */
 export function isItem(id: string): id is ItemId {
-  return id in items;
+  return Object.hasOwn(items, id);
 }
 
 /** "Potions", "Oran Berries" */

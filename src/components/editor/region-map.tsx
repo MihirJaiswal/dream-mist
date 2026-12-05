@@ -150,7 +150,7 @@ function RegionMap({ close }: { close: () => void }) {
             Click a map to open it.
           </DialogDescription>
         </DialogHeader>
-        <div className="overflow-auto rounded-lg border border-border bg-[#0a0a0a]">
+        <div className="overflow-auto rounded-lg border border-border bg-background">
           <div
             className="relative mx-auto"
             style={{

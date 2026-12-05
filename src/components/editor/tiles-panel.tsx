@@ -391,7 +391,7 @@ function Palette({ editor, onImport }: { editor: EditorEngine; onImport: () => v
           <button
             title="Reset tileset zoom"
             onClick={() => zoom(2 / editor.paletteScale)}
-            className="w-11 rounded py-0.5 font-mono text-[11px] hover:bg-muted hover:text-foreground"
+            className="w-11 rounded py-0.5 font-mono text-[11px] tabular-nums hover:bg-muted hover:text-foreground"
           >
             {Math.round(scale * 100)}%
           </button>
@@ -464,7 +464,7 @@ function Palette({ editor, onImport }: { editor: EditorEngine; onImport: () => v
               aria-checked={filter === value}
               onClick={() => (setFilter(value), storage.set("palette-filter", value))}
               className={cn(
-                "h-6 rounded text-[11px]",
+                "h-6 rounded text-xs",
                 filter === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -477,7 +477,7 @@ function Palette({ editor, onImport }: { editor: EditorEngine; onImport: () => v
         <div
           ref={box}
           style={{ height }}
-          className="overflow-auto rounded-md border border-border bg-[repeating-conic-gradient(#1c1c1c_0_25%,#171717_0_50%)] bg-[length:16px_16px]"
+          className="overflow-auto rounded-md border border-border bg-[repeating-conic-gradient(#21163b_0_25%,#1a102f_0_50%)] bg-[length:16px_16px]"
         >
           <div className="relative w-max">
             <canvas
@@ -489,13 +489,20 @@ function Palette({ editor, onImport }: { editor: EditorEngine; onImport: () => v
                 const at = cell(event);
                 setDrag({ start: at, end: at });
               }}
-              onPointerMove={(event) => drag && setDrag({ ...drag, end: cell(event) })}
+              onPointerMove={(event) => {
+                //Only a new cell changes the selection (moves within a cell don't re-render)
+                const at = drag && cell(event);
+                if (drag && at && (at.x !== drag.end.x || at.y !== drag.end.y)) {
+                  setDrag({ ...drag, end: at });
+                }
+              }}
               onPointerUp={(event) => {
                 if (drag) {
                   pick(drag.start, cell(event));
                   setDrag(null);
                 }
               }}
+              onPointerCancel={() => setDrag(null)}
             />
             {filtering ? (
               <canvas

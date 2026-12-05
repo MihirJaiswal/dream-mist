@@ -55,7 +55,7 @@ function SaveBadge() {
   if (session.room) {
     return (
       <span title="Live room: everyone here builds together" className={cn(pill, "border-transparent text-success")}>
-        <Cloud size={13} />
+        <Cloud size={14} />
         <span className="sr-only">Live</span>
       </span>
     );
@@ -64,7 +64,7 @@ function SaveBadge() {
     return (
       <Tip label={session.online.mine ? "Saved to your account" : "Saved to the owner's account"} description="Changes save on their own">
         <button onClick={() => cities()} className={cn(pill, "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
-          <Cloud size={13} />
+          <Cloud size={14} />
           <span className="sr-only">Saved</span>
         </button>
       </Tip>
@@ -73,7 +73,7 @@ function SaveBadge() {
   if (!cloud.available) {
     return (
       <span title="Saved on this device" className={cn(pill, "border-transparent text-muted-foreground")}>
-        <Folder size={13} />
+        <Folder size={14} />
         <span className="sr-only">Saved on this device</span>
       </span>
     );
@@ -85,7 +85,7 @@ function SaveBadge() {
           onClick={() => session.upload().catch((error) => toast.error(message(error)))}
           className={cn(pill, "border-select/35 bg-select/10 text-select hover:bg-select/20")}
         >
-          <Upload size={13} />
+          <Upload size={14} />
           <span className="sr-only">Save to account</span>
         </button>
       </Tip>
@@ -94,7 +94,7 @@ function SaveBadge() {
   return (
     <Tip label="Only saved in this browser" description="Log in so you don't lose it">
       <button onClick={() => signIn("save")} className={cn(pill, "border-select/35 bg-select/10 text-select hover:bg-select/20")}>
-        <Warning size={13} />
+        <Warning size={14} />
         <span className="sr-only">Only on this device</span>
       </button>
     </Tip>
@@ -115,26 +115,26 @@ export function Topbar() {
       label: "Search commands",
       description: "Find any action, tool, stamp, map or person",
       shortcut: "⌘K",
-      icon: <MagnifyingGlass size={17} />,
+      icon: <MagnifyingGlass size={18} />,
       onClick: openSearch,
     },
     ...(mode === "play"
       ? [
-          { label: "Party", description: "Your Pokémon, PC box and bag", icon: <Backpack size={17} />, onClick: () => party(), separate: true },
-          { label: "Journal", description: "What to do next, and your side quests (J)", icon: <Notebook size={17} />, onClick: () => journalDialog() },
-          { label: "Pokémon here", description: "Wild Pokémon living on this map (N)", icon: <PawPrint size={17} />, onClick: () => wildDialog() },
-          { label: "Town Map", description: "Where you are in the town (M)", icon: <MapTrifold size={17} />, onClick: () => townMap() },
-          { label: "Trainer card", description: "Badges, Pokédex and progress", icon: <IdentificationCard size={17} />, onClick: () => card() },
+          { label: "Party", description: "Your Pokémon, PC box and bag", icon: <Backpack size={18} />, onClick: () => party(), separate: true },
+          { label: "Journal", description: "What to do next, and your side quests (J)", icon: <Notebook size={18} />, onClick: () => journalDialog() },
+          { label: "Pokémon here", description: "Wild Pokémon living on this map (N)", icon: <PawPrint size={18} />, onClick: () => wildDialog() },
+          { label: "Town Map", description: "Where you are in the town (M)", icon: <MapTrifold size={18} />, onClick: () => townMap() },
+          { label: "Trainer card", description: "Badges, Pokédex and progress", icon: <IdentificationCard size={18} />, onClick: () => card() },
         ]
       : []),
     ...(visiting
       ? []
       : [
-          { label: "Share", description: "Share or invite friends", icon: <ShareNetwork size={17} />, onClick: () => share(), separate: true },
+          { label: "Share", description: "Share or invite friends", icon: <ShareNetwork size={18} />, onClick: () => share(), separate: true },
           {
             label: published ? "Published on Explore" : "Publish",
             description: published ? "Update or unpublish your city on Explore" : "Share your finished city on Explore",
-            icon: published ? <Check size={17} /> : <Export size={17} />,
+            icon: published ? <Check size={18} /> : <Export size={18} />,
             onClick: () => publish(),
           },
         ]),
@@ -147,7 +147,7 @@ export function Topbar() {
       {visiting ? (
         <div className="flex min-w-0 flex-col justify-center px-2 leading-tight">
           <b className="truncate text-sm font-semibold">{city.name}</b>
-          {city.author ? <small className="truncate text-[11px] text-subtle-fg">by {city.author}</small> : null}
+          {city.author ? <small className="truncate text-xs text-subtle-fg">by {city.author}</small> : null}
         </div>
       ) : (
         <TextInput
